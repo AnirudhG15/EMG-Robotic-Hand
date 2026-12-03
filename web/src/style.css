@@ -893,21 +893,29 @@ body[data-index-open="true"] .stage-head { opacity: .12; }
     #EEF2F9;
   border-bottom: 1px solid var(--rule);
 }
-.pv-media {
+.pv-media { display: grid; grid-template-columns: 1fr; }
+@media (min-width: 760px) {
+  .pv-media[data-count="2"] { grid-template-columns: 1fr 1fr; }
+  .pv-media[data-count="2"] .pv-pane + .pv-pane { border-left: 1px solid var(--rule); }
+}
+@media (max-width: 759px) {
+  .pv-media[data-count="2"] .pv-pane + .pv-pane { border-top: 1px solid var(--rule); }
+}
+.pv-pane {
   position: relative; width: 100%; aspect-ratio: 16 / 10;
   display: grid; place-items: center; overflow: hidden;
 }
-@media (max-width: 640px) { .pv-media { aspect-ratio: 4 / 3; } }
-.pv-media img {
-  max-width: 100%; max-height: 100%; width: 100%; height: 100%; display: block;
-}
-.pv-media[data-fit="contain"] img {
-  object-fit: contain; padding: 6% 9%;
+.pv-media[data-count="2"] .pv-pane { aspect-ratio: 4 / 3; }
+@media (max-width: 640px) { .pv-pane { aspect-ratio: 4 / 3; } }
+.pv-photo { background: radial-gradient(70% 70% at 50% 46%, #FFFFFF 0%, #F1F4FA 100%); }
+.pv-photo img { width: 100%; height: 100%; display: block; }
+.pv-photo[data-fit="contain"] img {
+  object-fit: contain; padding: 8% 10%;
   filter: drop-shadow(0 18px 22px rgba(16, 24, 48, .22)) drop-shadow(0 3px 5px rgba(16, 24, 48, .18));
 }
-.pv-media[data-fit="cover"] img { object-fit: cover; }
+.pv-photo[data-fit="cover"] img { object-fit: cover; }
 /* The schematic sheet: faint engineering grid, ink in the part's subsystem hue. */
-.pv-media[data-kind="schematic"] {
+.pv-sch {
   background-image:
     linear-gradient(color-mix(in srgb, var(--p-hue, var(--signal)) 7%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, var(--p-hue, var(--signal)) 7%, transparent) 1px, transparent 1px);
@@ -915,6 +923,7 @@ body[data-index-open="true"] .stage-head { opacity: .12; }
   background-position: center;
 }
 .sch { width: min(92%, 40rem); height: auto; color: var(--ink); overflow: visible; }
+.pv-media[data-count="2"] .sch { width: 84%; margin-top: 1.5rem; }
 .sch .wire, .sch .part { stroke: currentColor; stroke-width: 2.2; }
 .sch .part { stroke: var(--p-hue, var(--signal)); stroke-width: 2.6; }
 .sch .amp { stroke: currentColor; stroke-width: 2.2; fill: color-mix(in srgb, var(--p-hue, var(--signal)) 8%, #FFFFFF); }

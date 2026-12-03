@@ -250,7 +250,42 @@ function passives() {
   );
 }
 
+
+function esp32() {
+  // Pin use from firmware/emg_hand/emg_hand.ino: EMG envelope on A0, the five
+  // servo signals on GPIO 4-8.
+  const x = 120, y = 30, w = 120, h = 160;
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" class="amp"/>`
+    + `<rect x="${x + 16}" y="${y + 12}" width="${w - 32}" height="34" rx="4" class="part" fill="none"/>`
+    + T(x + w / 2, y + 34, 'ESP32-S3', 'tiny');
+  // left: analog in and supply
+  s += wire(`M40 ${y + 72}H${x}`) + pin(40, y + 72) + T(40, y + 60, 'ENV IN', 'lbl') + T(x + 8, y + 76, 'A0', 'tiny', 'start');
+  s += wire(`M76 ${y + 108}H${x}`) + T(70, y + 112, '3V3', 'lbl', 'end') + T(x + 8, y + 112, '3V3', 'tiny', 'start');
+  s += wire(`M${x} ${y + 136}H96V${y + 140}`) + GND(96, y + 140) + T(x + 8, y + 140, 'GND', 'tiny', 'start');
+  // right: five PWM lines
+  ['IO4', 'IO5', 'IO6', 'IO7', 'IO8'].forEach((io, i) => {
+    const py = y + 70 + i * 20;
+    s += wire(`M${x + w} ${py}H300`) + pin(304, py) + T(x + w - 8, py + 4, io, 'tiny', 'end') + T(316, py + 4, `M${i + 1}`, 'ref', 'start');
+  });
+  return sheet(s + T(180, 212, '50 Hz PWM to five servos · one ADC channel in', 'eq'), 'ESP32-S3 pin use');
+}
+
+function mg996r() {
+  // Pulse width sets position: firmware writes 1000 us (closed) to 2000 us (open).
+  const y0 = 120, hi = 70;
+  const sx = (ms) => 40 + ms * 13.5;   // 20 ms frame across the sheet
+  const pulse = (ms, yb, cls) => P(`M${sx(0)} ${yb}V${yb - hi / 2}H${sx(ms)}V${yb}H${sx(20)}V${yb - hi / 2}H${sx(20) + 8}`, cls);
+  return sheet(
+    pulse(1.0, 86, 'wire') + T(sx(1.0) + 6, 58, '1.0 ms · closed', 'lbl', 'start')
+    + pulse(2.0, 160, 'part') + T(sx(2.0) + 6, 132, '2.0 ms · open', 'lbl', 'start')
+    + P(`M${sx(0)} 186H${sx(20)}`, 'gnd') + P(`M${sx(0)} 180v12M${sx(20)} 180v12`, 'wire')
+    + T((sx(0) + sx(20)) / 2, 204, '20 ms frame · 50 Hz', 'eq')
+    + T(sx(20) - 2, 30, 'BROWN GND · RED V+ · ORANGE SIGNAL', 'tiny', 'end'),
+    'Servo PWM timing',
+  );
+}
+
 export const SCHEMATICS = {
   ina333, tl072, hpf: highpass, gain2: gain, lpf: lowpass, rectifier, envelope,
-  electrodes, drivenref, pcb: board, passives,
+  electrodes, drivenref, pcb: board, passives, esp32, mg996r,
 };

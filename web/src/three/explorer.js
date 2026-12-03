@@ -618,9 +618,17 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       scrollPose.dist = a[3] + (b[3] - a[3]) * t;
     },
     setXray: (v) => { userXray = v > 0.5; state.targetXray = v; },
+    // Back to the hero view by the short way round. Auto-spin keeps adding to
+    // the yaw, so after a minute on the page the resting angle is several turns
+    // behind; easing straight to it would unwind every one of them. Aim instead
+    // for the copy of the resting angle nearest to where the camera is now.
     resetView: () => {
       select(null);
-      state.targetYaw = REST_YAW; state.targetPitch = 0.06;
+      const TAU = Math.PI * 2;
+      state.targetYaw = REST_YAW + Math.round((state.yaw - REST_YAW) / TAU) * TAU;
+      state.targetPitch = 0.06;
+      state.targetDist = 680;
+      state.targetLift = 34;
       dragged = false;
       state.autoSpin = state.targetExplode < 0.015;
       spinPaused = !state.autoSpin;

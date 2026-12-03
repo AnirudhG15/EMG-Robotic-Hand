@@ -49,10 +49,17 @@ export const HAND_INFO = {
   },
   palm: {
     kind: 'Printed · PLA',
-    title: 'Palm assembly',
-    body: 'A palm plate and a back-of-hand cover, with the InMoov name embossed in the back. The tendon channels are routed in the cavity between them, and pins across the palm face turn each line toward its finger.',
-    why: 'Splitting the palm into two printed halves is what makes the channels possible — you cannot print an enclosed curved channel in one piece without supports inside it.',
-    facts: [['Parts', '2'], ['Channels', '5'], ['Span', '95 × 108 mm']],
+    title: 'Back-of-hand covers',
+    body: 'Three panels that close the back of the hand: the main panel with the InMoov name embossed in it, which the index and middle fingers leave from, and two angled panels for the ring and little fingers. Each is held by black socket screws.',
+    why: 'Splitting the back into panels that follow the knuckle line is what lets each finger leave the palm at its own height -- the little finger a full 20 mm below the middle -- the way a human hand does.',
+    facts: [['Panels', '3'], ['Span', '94 × 112 mm'], ['Fixing', 'Socket screws']],
+  },
+  palmbody: {
+    kind: 'Printed · PLA',
+    title: 'Palm body',
+    body: 'The block the fingers pivot in and the back covers screw onto, with a socket in its top edge for each finger. On the palm face, two diagonal channels carry tendons over turning pins, and a window shows the thumb line.',
+    why: 'Every tendon has to change direction inside the palm to reach its finger. The pins hold each turn at a fixed radius, so the line slides rather than sawing through the plastic. Modelled from the build photos; the body is not among the print files.',
+    facts: [['Finger sockets', '4'], ['Tendon channels', '2 + thumb'], ['Source', 'Modelled from build photos']],
   },
   digit: {
     kind: 'Printed · PLA',
@@ -67,13 +74,6 @@ export const HAND_INFO = {
     body: 'A shell that closes the top of each digit over the tendon channel and the joint hardware.',
     why: 'It keeps the line from jumping its channel under load, and gives the finger a continuous surface to press against an object rather than an open cavity.',
     facts: [['Per hand', '5'], ['Fit', 'Snap over knuckle']],
-  },
-  bolts: {
-    kind: 'Printed · PLA',
-    title: 'Bolts and spacers',
-    body: 'Printed pins and sleeves that pin every finger joint and set the spacing between the palm plates.',
-    why: 'Printing the fasteners rather than buying them keeps the joint diameters exactly matched to the printed holes, which is the difference between a finger that pivots freely and one that binds.',
-    facts: [['Joints pinned', '15'], ['Material', 'PLA']],
   },
   bracket: {
     kind: 'Printed · PLA',

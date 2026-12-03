@@ -230,11 +230,20 @@ xrayBtn.addEventListener('click', () => {
   explorer.setXray(xray ? 1 : 0);
 });
 
+// Reset means the view the page opens on: camera home, nothing selected,
+// x-ray off -- and, if the arm has been scrolled apart, scrolled back to the
+// top so it reassembles. Resetting only the camera mid-teardown left the arm
+// in pieces and the button looked dead.
 $('#ctl-reset').addEventListener('click', () => {
   explorer.resetView();
   xray = false;
   xrayBtn.setAttribute('aria-pressed', 'false');
   explorer.setXray(0);
+  toggleIndex(false);
+  if (window.scrollY > 4) {
+    if (lenis) lenis.scrollTo(0, { duration: 1.6 });
+    else window.scrollTo({ top: 0, behavior: 'auto' });
+  }
 });
 
 // GSAP freezes its own timeline when a frame takes longer than 500 ms, on the
@@ -506,7 +515,6 @@ selectStage(0);
 
 const viewer = $('#parts-viewer');
 const mediaEl = $('#pv-media');
-const kindEl = $('#pv-kind');
 const creditEl = $('#pv-credit');
 const filterEl = $('#parts-filter');
 const listEl = $('#parts-list');
@@ -521,32 +529,34 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 function showMedia(p) {
   const ph = p.photo;
+  const draw = SCHEMATICS[p.id];
+  const panes = [];
   if (ph) {
-    mediaEl.dataset.kind = 'photo';
-    mediaEl.dataset.fit = ph.fit || 'contain';
-    mediaEl.innerHTML = `<img src="${photoSrc(ph.src)}" alt="${esc(ph.alt)}" decoding="async">`;
-    kindEl.textContent = ph.kind || 'Photograph';
+    panes.push(`<div class="pv-pane pv-photo" data-fit="${ph.fit || 'contain'}">
+      <span class="pv-kind">${esc(ph.kind || 'Photograph')}</span>
+      <img src="${photoSrc(ph.src)}" alt="${esc(ph.alt)}" decoding="async"></div>`);
+  }
+  if (draw) {
+    panes.push(`<div class="pv-pane pv-sch"><span class="pv-kind">Schematic</span>${draw()}</div>`);
+  }
+  mediaEl.dataset.count = String(panes.length);
+  mediaEl.innerHTML = panes.join('');
+
+  if (ph) {
     const lic = ph.license
       ? ` · <a href="${ph.licenseUrl}" target="_blank" rel="noopener">${ph.license}</a>${ph.changes ? `, ${ph.changes}` : ''}`
       : '';
     const src = ph.sourceUrl
-      ? `<a href="${ph.sourceUrl}" target="_blank" rel="noopener">${esc(ph.source || 'source')}</a>`
+      ? `, <a href="${ph.sourceUrl}" target="_blank" rel="noopener">${esc(ph.source || 'source')}</a>`
       : '';
-    creditEl.innerHTML = ph.license
-      ? `Photo: ${esc(ph.credit)}, ${src}${lic}`
-      : `Photo: ${esc(ph.credit)}`;
+    creditEl.innerHTML = `Photo: ${esc(ph.credit)}${src}${lic}`;
   } else {
-    const draw = SCHEMATICS[p.id];
-    mediaEl.dataset.kind = 'schematic';
-    mediaEl.dataset.fit = '';
-    mediaEl.innerHTML = draw ? draw() : '';
-    kindEl.textContent = 'Schematic';
     creditEl.textContent = '';
   }
   if (!REDUCED) {
-    gsap.fromTo(mediaEl.firstElementChild,
-      { opacity: 0, scale: 0.97 },
-      { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' });
+    gsap.fromTo(mediaEl.children,
+      { opacity: 0, y: 8 },
+      { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power3.out' });
   }
 }
 

@@ -312,3 +312,79 @@ export function servoLead(points, across = new THREE.Vector3(1, 0, 0)) {
   });
   return g;
 }
+
+/* -------------------------------------------------------------- palm body */
+
+// The palm itself -- the block the fingers pivot in and the back-of-hand
+// covers screw onto -- is not among the print files: topsurface6 and
+// topsurfaceUP6 turn out to be the same three back covers in two print
+// orientations. So the body is drawn here, to the outline those covers close
+// over, with a socket cut into its top edge for each finger and the palm-side
+// detail of the photographs: two diagonal tendon channels with their turning
+// pins, and the window over the thumb's pulley.
+//
+// outline: [[x, y], ...] counter-clockwise in the palm plane (world XY).
+// sockets: [{ x, y, w, depth }] -- notch centres on the top edge.
+export function buildPalmBody(outline, sockets, { z0 = -17, z1 = 5 } = {}) {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  outline.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+  shape.closePath();
+  // Finger sockets: rectangular notches through the top edge.
+  for (const s of sockets) {
+    const h = new THREE.Path();
+    const top = s.y + 8;
+    h.moveTo(s.x - s.w / 2, s.y - s.depth);
+    h.lineTo(s.x + s.w / 2, s.y - s.depth);
+    h.lineTo(s.x + s.w / 2, top);
+    h.lineTo(s.x - s.w / 2, top);
+    h.closePath();
+    shape.holes.push(h);
+  }
+  const bevel = 1.4;
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: z1 - z0 - bevel * 2, bevelEnabled: true,
+    bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 2, curveSegments: 4,
+  });
+  geo.translate(0, 0, z0 + bevel);
+  g.add(print(geo));
+
+  // Palm-side tendon channels: a dark recess, a turning pin across it, and the
+  // line running along it -- the detail every palm photo shows.
+  const face = z0 - 0.2;
+  const channel = (cx, cy, len, ang, w = 6.5) => {
+    const c = new THREE.Group();
+    c.position.set(cx, cy, face);
+    c.rotation.z = ang;
+    const rec = keep(new THREE.Mesh(new RoundedBoxGeometry(len, w, 1.6, 1, 0.8), MAT.hole));
+    c.add(rec);
+    const pinGeo = new THREE.CylinderGeometry(1.2, 1.2, w - 0.6, 12);
+    for (const px of [-len * 0.28, len * 0.28]) {
+      const pin = keep(new THREE.Mesh(pinGeo, MAT.screw));
+      pin.position.set(px, 0, -0.9);
+      c.add(pin);
+    }
+    for (const dy of [-1.3, 1.3]) {
+      c.add(lineTube([[-len / 2 + 2, dy, -1.1], [0, dy * 0.6, -1.6], [len / 2 - 2, dy, -1.1]], 0.45, MAT.line, 12));
+    }
+    g.add(c);
+  };
+  // The raised facet across the index-middle side of the palm face: the
+  // diagonal step that runs through every palm-side photo, with the two
+  // channels cut along its edge.
+  const facet = new THREE.Shape();
+  [[-45, 55], [-8, 58.5], [4, 57], [-6, 22], [-26, -6], [-44, 16]]
+    .forEach(([x, y], i) => (i ? facet.lineTo(x, y) : facet.moveTo(x, y)));
+  facet.closePath();
+  const fGeo = new THREE.ExtrudeGeometry(facet, {
+    depth: 1.6, bevelEnabled: true, bevelThickness: 0.6, bevelSize: 0.6, bevelSegments: 1,
+  });
+  fGeo.translate(0, 0, z0 - 2.2);
+  g.add(print(fGeo));
+
+  channel(12, 16, 40, -Math.PI * 0.27);
+  channel(-1, 38, 32, -Math.PI * 0.27);
+  // window over the thumb pulley
+  channel(-36, 6, 26, Math.PI / 2, 8);
+  return g;
+}

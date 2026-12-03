@@ -10,6 +10,9 @@ const ALL = {
   palmar: { targetYaw: Math.PI, targetPitch: 0.0 },
   side:   { targetYaw: -Math.PI / 2, targetPitch: 0.0 },
   three:  { targetYaw: Math.PI * 0.78, targetPitch: 0.18 },
+  ulnar:  { targetYaw: Math.PI / 2, targetPitch: 0.0 },
+  top:    { targetYaw: 0, targetPitch: 0.7 },
+  dq:     { targetYaw: -0.6, targetPitch: 0.25 },
 };
 for (const name of VIEWS) {
   const p = await b.newPage({ viewport: { width: Number(process.env.W || 700), height: Number(process.env.H || 1000) }, deviceScaleFactor: 1 });

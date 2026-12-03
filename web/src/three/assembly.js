@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildComponent } from './components.js';
 import {
   MAT, MG996R, SPOOL, WRIST, buildServo, buildSpool, buildPlate, buildWristHousing,
-  lineTube, servoLead,
+  buildPalmBody, lineTube, servoLead,
 } from './forearm.js';
 import { meshVolume, PLA_DENSITY, FILL } from './physics.js';
 
@@ -343,16 +343,17 @@ const SUBS = {
   hardware: { hue: 0x4C7A0B },
 };
 
-// The knuckle line, set from human hand anthropometry rather than by eye.
+// The knuckle line, from the back-of-hand covers rather than by eye.
 //
-// A hand is not four fingers on a flat edge. Standard adult measurements put
-// the metacarpal heads on a clear arc -- the index knuckle about 5 mm below the
-// middle, the ring 4 mm, the little finger a full 15 mm -- and that arc is most
-// of what makes a hand read as a hand. The built hand in the photographs shows
-// exactly this stagger.
-// On the built hand each finger leaves the palm right at its top edge, with the
-// proximal cover starting there; buried deeper, 15 mm of finger went missing.
-const MCP_Y = 61;                 // middle-finger knuckle height
+// Each finger leaves the palm from under a cover edge, and the covers say
+// exactly where: measured off the meshes, the main panel's top edge runs level
+// at y = 60-62 from x = -48 to +3 and carries the index and middle fingers; the
+// ring finger comes out of the upper-right panel, whose edge falls from y = 60
+// at x = 6 to 48 at x = 30; the little finger out of the outer panel, 45 down
+// to 38 across x = 30-48. The photographs agree, down to the wider gap between
+// the middle and ring fingers where one panel ends and the next begins. Each
+// digit's base is tucked 4 mm under its edge.
+const TUCK = 4;
 
 // Relative digit lengths, middle finger = 1, as measured off the photographs
 // of the built hand (and within a few per cent of a human hand).
@@ -360,18 +361,25 @@ const DIGIT_RATIO = { index: 0.90, middle: 1.0, ring: 0.95, pinky: 0.77 };
 
 // The printed fingers are long: on the built hand the middle finger stands
 // about 1.06 palm-lengths clear of the palm (measured off the back-of-hand
-// photo, tip to cover edge against cover edge to wrist). This brings the
-// model's to that.
+// photo, tip to cover edge against cover edge to wrist).
 const DIGIT_GAIN = 1.4;
 
+// Tilts are the splay of the open hand in the photographs: the index leans out
+// about 7 degrees, the little finger about 13. (A positive rotation about Z
+// leans a digit toward -X, the thumb side, so the fan runs + to -.)
 const DIGITS = [
-  // Tilts are the splay of the open hand in the photographs: the index leans
-  // out about 7 degrees, the little finger about 13. (A positive rotation about
-  // Z leans a digit toward -X, the thumb side, so the fan is + to -.)
-  { id: 'index',  part: 'Index3',       x: -23.5, y: MCP_Y - 5,  z: 1,  tilt: 7,   yaw: -3 },
-  { id: 'middle', part: 'Majeure3',     x: -2,    y: MCP_Y,      z: 0,  tilt: 1,   yaw: 0 },
-  { id: 'ring',   part: 'ringfinger3',  x: 17.5,  y: MCP_Y - 4,  z: -1, tilt: -6,  yaw: 3 },
-  { id: 'pinky',  part: 'Auriculaire3', x: 36,    y: MCP_Y - 15, z: -3, tilt: -13, yaw: 7 },
+  { id: 'index',  part: 'Index3',       x: -36, edge: 60,   z: 0,  tilt: 7,   yaw: -3 },
+  { id: 'middle', part: 'Majeure3',     x: -12, edge: 61.5, z: 0,  tilt: 1,   yaw: 0 },
+  { id: 'ring',   part: 'ringfinger3',  x: 19,  edge: 54.5, z: -1, tilt: -6,  yaw: 3 },
+  { id: 'pinky',  part: 'Auriculaire3', x: 40,  edge: 42,   z: -2, tilt: -13, yaw: 6 },
+].map((d) => ({ ...d, y: d.edge - TUCK }));
+
+// The outline the three covers close over, inset a little so the body hides
+// behind their edges (world XY, counter-clockwise from the top-left).
+const PALM_OUTLINE = [
+  [-46.5, 57.5], [-46.5, 31], [-32, -43], [-29, -45.5], [23, -45.5],
+  [38, -14], [44, 16], [46.5, 32], [46.5, 37], [30, 43.5], [6, 58.5],
+  [3, 60], [-9, 60.5],
 ];
 const THUMB_AT = new THREE.Vector3(-34, -6, -4);
 
@@ -419,7 +427,6 @@ const T = {
   handLift: [0.62, 0.72],
   palm: [0.69, 0.77],
   wrist: [0.70, 0.78],
-  pins: [0.79, 0.86],
   finger: (i) => [0.80 + i * 0.018, 0.90 + i * 0.018],
   cover: (i) => [0.875 + i * 0.015, 0.95 + i * 0.015],
 };
@@ -659,22 +666,22 @@ export function buildHandAssembly(parts) {
     });
   }
 
-  /* ---- palm: base plate (palm side) and top cover (back) ---- */
-  const base = parts.get('topsurface6');
-  if (base) {
-    const u = unit(base, { up: [0, 0, 0] });
-    u.position.set(0, 6, -10);
-    add(u, {
-      sub: 'palm', id: 'topsurface6', label: 'Palm plate', info: 'palm',
-      moves: [HAND_LIFT, { v: [0, 0, -66], at: T.palm }],
-    });
-  }
+  /* ---- palm: the body the fingers seat in, and the back covers ---- */
+  const body = buildPalmBody(
+    PALM_OUTLINE,
+    DIGITS.map((d) => ({ x: d.x, y: d.edge - 1.5, w: d.id === 'pinky' ? 17 : 19.5, depth: 7 })),
+  );
+  body.name = 'palm.body';
+  add(body, {
+    sub: 'palm', id: 'palm.body', label: 'Palm body', info: 'palmbody', mass: 62,
+    moves: [HAND_LIFT, { v: [0, 0, -66], at: T.palm }],
+  });
   const cover = parts.get('topsurfaceUP6');
   if (cover) {
     const u = unit(cover, { up: [-90, 0, 0] });
     u.position.set(0, 6, 12);
     add(u, {
-      sub: 'palm', id: 'topsurfaceUP6', label: 'Back-of-hand cover', info: 'palm',
+      sub: 'palm', id: 'topsurfaceUP6', label: 'Back-of-hand covers', info: 'palm',
       moves: [HAND_LIFT, { v: [0, 0, 70], at: T.palm }],
     });
   }
@@ -763,22 +770,6 @@ export function buildHandAssembly(parts) {
         moves: [HAND_LIFT, { v: [0, -14, 48], at: T.wrist }],
       });
     }
-  }
-
-  /* ---- pins at the wrist hinge ---- */
-  // Printed pins and spacers. The long ones are the wrist hinge pins, which
-  // run across the joint and stand out either side of it in the photos; they
-  // back out along their own axis.
-  const bolts = parts.get('Bolt_entretoise7');
-  if (bolts) {
-    const u = unit(bolts, { up: [0, 90, 0] });
-    u.position.set(0, -50, 2);
-    // Trimmed to the width of the hinge they cross.
-    u.scale.x = 0.84;
-    add(u, {
-      sub: 'hardware', id: 'Bolt_entretoise7', label: 'Hinge pins and spacers', info: 'bolts',
-      moves: [HAND_LIFT, { v: [-74, -6, 0], at: T.pins }],
-    });
   }
 
   // Masses for the printed parts, from their solid volume.
