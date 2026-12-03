@@ -1,0 +1,123 @@
+{
+  "ina333": {
+    "file": "/photos/parts/ina333.webp",
+    "title": "File:ADSV-931 Mini Docking Station - daughter board - Siliconix 4435-93473.jpg",
+    "author": "Raimond Spekking",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:ADSV-931_Mini_Docking_Station_-_daughter_board_-_Siliconix_4435-93473.jpg",
+    "description": "Close-up of a Siliconix Si4435 MOSFET in an 8-lead SO-8 surface-mount package on a circuit board.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "tl072": {
+    "file": "/photos/parts/tl072.webp",
+    "title": "File:TL072 low-cost op amp.jpg",
+    "author": "Retired electrician",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:TL072_low-cost_op_amp.jpg",
+    "description": "An STMicroelectronics TL072CN dual JFET-input op-amp in an 8-pin DIP package.",
+    "exact": true,
+    "changes": "resized, converted to WebP"
+  },
+  "hpf": {
+    "file": "/photos/parts/hpf.webp",
+    "title": "File:Epcos boxed film capacitor 01.jpg",
+    "author": "Retired electrician",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Epcos_boxed_film_capacitor_01.jpg",
+    "description": "An Epcos boxed film capacitor with radial leads.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "gain2": {
+    "file": "/photos/parts/gain2.webp",
+    "title": "File:Resistor metal film 0.5W 1% 82R.jpg",
+    "author": "J nestor",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Resistor_metal_film_0.5W_1%25_82R.jpg",
+    "description": "A blue 0.5 W, 1% tolerance, 82 ohm metal film through-hole resistor.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "lpf": {
+    "file": "/photos/parts/lpf.webp",
+    "title": "File:Soviet ceramic disc capacitors 01.jpg",
+    "author": "Retired electrician",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Soviet_ceramic_disc_capacitors_01.jpg",
+    "description": "A ceramic disc capacitor with radial leads.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "rectifier": {
+    "file": "/photos/parts/rectifier.webp",
+    "title": "File:1N4148 IPRS.jpg",
+    "author": "Mister rf",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:1N4148_IPRS.jpg",
+    "description": "Four 1N4148 small-signal switching diodes with coated axial bodies.",
+    "exact": true,
+    "changes": "resized, converted to WebP"
+  },
+  "envelope": {
+    "file": "/photos/parts/envelope.webp",
+    "title": "File:Soviet K50-6 small capacitors - Kamo plant - 05(DXO).jpg",
+    "author": "Retired electrician",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Soviet_K50-6_small_capacitors_-_Kamo_plant_-_05(DXO).jpg",
+    "description": "A small aluminium electrolytic capacitor (Soviet K50-6, 20 uF, 50 V).",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "electrodes": {
+    "file": "/photos/parts/electrodes.webp",
+    "title": "File:Electrode-skintact.jpg",
+    "author": "Sinikka Halme",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Electrode-skintact.jpg",
+    "description": "A disposable Skintact snap electrode stuck to the skin, the type used for ECG and surface EMG.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "drivenref": {
+    "file": "/photos/parts/drivenref.webp",
+    "title": "File:Electronic-Axial-Lead-Resistors-Array.jpg",
+    "author": "Evan-Amos",
+    "license": "Public domain",
+    "licenseUrl": "https://en.wikipedia.org/wiki/Public_domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Electronic-Axial-Lead-Resistors-Array.jpg",
+    "description": "Six axial-lead through-hole resistors with colour-band markings.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "pcb": {
+    "file": "/photos/parts/pcb.webp",
+    "title": "File:Caviar 2340 Hard Drive Circuit Board Side 1.jpg",
+    "author": "ComputerUserUser",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Caviar_2340_Hard_Drive_Circuit_Board_Side_1.jpg",
+    "description": "A hard-drive controller board populated with surface-mount resistors and capacitors.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  },
+  "passives": {
+    "file": "/photos/parts/passives.webp",
+    "title": "File:Ceramic capacitors mounted on a PCB.jpg",
+    "author": "Giovanna 27",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ceramic_capacitors_mounted_on_a_PCB.jpg",
+    "description": "Surface-mount multilayer ceramic capacitors next to tantalum capacitors and chip resistors on a PCB.",
+    "exact": false,
+    "changes": "resized, converted to WebP"
+  }
+}
