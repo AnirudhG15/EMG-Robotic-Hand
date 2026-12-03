@@ -10,9 +10,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
-parts/
+/lib/
+/lib64/
+/parts/
 sdist/
 var/
 wheels/
@@ -62,6 +62,10 @@ pcb/fp-lib-table
 build/
 .vscode/.browse.c_cpp_database
 
+# CAD — hardware/parts holds the real mesh files; never ignore them
+!hardware/parts/
+!hardware/parts/**
+
 # CAD
 *.step-backup
 *.stp-backup
@@ -81,3 +85,13 @@ Thumbs.db
 *.tmp
 *.bak
 *.old
+
+# Node / web
+node_modules/
+web/node_modules/
+web/dist/
+# Single-file bundle from web/pack-artifact.mjs — a build output, and 3 MB of it.
+web/emg-hand-site.html
+*.log
+web/public/handpack.*
+web/tools/__pycache__/
