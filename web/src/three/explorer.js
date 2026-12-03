@@ -16,15 +16,15 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // pi turns the camera to the palm side, where the forearm is open.
 const SHOTS = [
   [0.00, 0.00, 0.00, 0, 1.00],
-  [0.08, 0.50, 0.04, -60, 1.04],
-  [0.27, 3.28, 0.10, -212, 1.10],
-  [0.36, 3.34, 0.12, -214, 1.14],
-  [0.50, 3.46, 0.16, -206, 1.40],
-  [0.60, 3.54, 0.18, -170, 1.56],
-  [0.76, 3.62, 0.20, -110, 1.70],
-  [0.92, 3.68, 0.22, -70, 1.76],
-  [1.00, 3.70, 0.22, -66, 1.78],
-]
+  [0.08, 0.50, 0.04, -70, 1.04],
+  [0.27, 3.28, 0.10, -252, 1.12],
+  [0.36, 3.34, 0.12, -254, 1.16],
+  [0.50, 3.46, 0.16, -236, 1.42],
+  [0.60, 3.54, 0.18, -190, 1.58],
+  [0.76, 3.62, 0.20, -104, 1.84],
+  [0.92, 3.68, 0.22, -52, 2.04],
+  [1.00, 3.70, 0.22, -48, 2.08],
+];
 
 // Every animated value is a target the frame loop eases toward with a
 // time-based exponential, so input never steps the model — it glides. One
@@ -38,8 +38,11 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.80;
+  // Khronos PBR Neutral rather than ACES: ACES pushes saturated blues toward
+  // violet, and the whole model is saturated blue. Neutral keeps the filament's
+  // hue as photographed and only rolls off the highlights.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -235,10 +238,11 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
   // is the cheapest model of that -- the base gives the colour and its soft
   // falloff, the coat gives the glossy streak the photographs are full of.
   const BASE = {
-    color: 0x2858e0, roughness: 0.4, metalness: 0.26,
-    clearcoat: 0.38, clearcoatRoughness: 0.24,
+    // Sampled off the build photos: mid-tone #1458C8, highlights to #60A4FF.
+    color: 0x1f5ad8, roughness: 0.33, metalness: 0.34,
+    clearcoat: 0.3, clearcoatRoughness: 0.2,
     // The pearl additive glows at grazing angles; sheen is the cheap model.
-    sheen: 0.55, sheenRoughness: 0.42, sheenColor: new THREE.Color(0x9fc2ff),
+    sheen: 0.6, sheenRoughness: 0.4, sheenColor: new THREE.Color(0x6aa8ff),
   };
   const BASE_COLOR = new THREE.Color(BASE.color);
   const LIFT = new THREE.Color(0xd9e6ff);
@@ -551,7 +555,10 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     // On a portrait viewport the copy owns the top of the screen and the detail
     // panel is a bottom sheet, so the model is aimed low to sit between them.
     const visH = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2);
-    target.set(0, lift + (portrait ? visH * 0.20 : 0), 0);
+    // Once the teardown starts the chapter copy moves to the bottom instead, so
+    // the aim swings the other way and the model rides above it.
+    const lead = Math.min(1, state.explode / 0.1);
+    target.set(0, lift + (portrait ? visH * (0.20 - 0.36 * lead) : 0), 0);
 
     // On a wide viewport the headline owns the left third, so the model is
     // pushed right of centre. Sliding the camera sideways rather than turning it

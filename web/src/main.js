@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import ScrollTrigger from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { createPartScene } from './three/scene.js';
 import { createExplorer, REDUCED } from './three/explorer.js';
 import { HAND_INFO } from './data/hand-info.js';
 import { PARTS, GROUPS, GROUP_HEX, DECISIONS, CHAIN } from './data/parts.js';
 import { createCircuit } from './circuit.js';
+import { SCHEMATICS } from './data/schematics.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -85,6 +85,7 @@ const stageCanvas = $('#hand-canvas');
 const hint = $('#hover-hint');
 const inspect = $('#inspect');
 const stats = $('#stage-stats');
+let scrollP = 0;   // teardown progress, 0..1
 const cue = $('.scroll-cue');
 
 let lastPointer = { x: 0, y: 0 };
@@ -104,7 +105,7 @@ function showHint(info) {
 
 function showInspect(info) {
   const open = !!info;
-  stats.setAttribute('data-hidden', String(open));
+  stats.setAttribute('data-hidden', String(open || scrollP > 0.06));
   document.body.setAttribute('data-selected', String(open));
   if (!open) { inspect.hidden = true; return; }
 
@@ -287,6 +288,10 @@ ScrollTrigger.create({
     // last are not hidden behind the ones that went first.
     explorer.setScrollPose(p);
     cue.setAttribute('data-hidden', String(p > 0.02));
+    // The headline figures belong to the hero; once the teardown starts the
+    // model needs the bottom of the frame.
+    scrollP = p;
+    stats.setAttribute('data-hidden', String(p > 0.06 || document.body.dataset.selected === 'true'));
 
     // The headline steps aside once parts start moving through where it sits,
     // and the chapter narration takes over that space.
@@ -499,16 +504,51 @@ selectStage(0);
 
 /* =============================================================== parts */
 
-const partCanvas = $('#part-canvas');
-const partScene = createPartScene(partCanvas);
-scenes.push({ canvas: partCanvas, frame: partScene.frame });
-
 const viewer = $('#parts-viewer');
+const mediaEl = $('#pv-media');
+const kindEl = $('#pv-kind');
+const creditEl = $('#pv-credit');
 const filterEl = $('#parts-filter');
 const listEl = $('#parts-list');
 const detailEl = $('#part-detail');
 const badgeEl = $('#part-badge');
 const partsLayout = $('.parts-layout');
+
+// Photographs ride inline in the single-file build; on the dev server they are
+// plain files under public/photos.
+const photoSrc = (src) => (window.__PHOTOS && window.__PHOTOS[src]) || src;
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function showMedia(p) {
+  const ph = p.photo;
+  if (ph) {
+    mediaEl.dataset.kind = 'photo';
+    mediaEl.dataset.fit = ph.fit || 'contain';
+    mediaEl.innerHTML = `<img src="${photoSrc(ph.src)}" alt="${esc(ph.alt)}" decoding="async">`;
+    kindEl.textContent = ph.kind || 'Photograph';
+    const lic = ph.license
+      ? ` · <a href="${ph.licenseUrl}" target="_blank" rel="noopener">${ph.license}</a>${ph.changes ? `, ${ph.changes}` : ''}`
+      : '';
+    const src = ph.sourceUrl
+      ? `<a href="${ph.sourceUrl}" target="_blank" rel="noopener">${esc(ph.source || 'source')}</a>`
+      : '';
+    creditEl.innerHTML = ph.license
+      ? `Photo: ${esc(ph.credit)}, ${src}${lic}`
+      : `Photo: ${esc(ph.credit)}`;
+  } else {
+    const draw = SCHEMATICS[p.id];
+    mediaEl.dataset.kind = 'schematic';
+    mediaEl.dataset.fit = '';
+    mediaEl.innerHTML = draw ? draw() : '';
+    kindEl.textContent = 'Schematic';
+    creditEl.textContent = '';
+  }
+  if (!REDUCED) {
+    gsap.fromTo(mediaEl.firstElementChild,
+      { opacity: 0, scale: 0.97 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' });
+  }
+}
 
 let filter = 'all';
 let selected = PARTS[0].id;
@@ -544,7 +584,7 @@ function selectPart(id) {
   // The subsystem hue drives the viewer glow, the badge, the heading and the note.
   partsLayout.style.setProperty('--p-hue', hue);
   viewer.style.setProperty('--p-hue', hue);
-  partScene.show(p.model, hue);
+  showMedia(p);
 
   badgeEl.innerHTML = `<b>${p.designator}</b><span>${p.package}</span>`;
 
@@ -580,21 +620,6 @@ listEl.addEventListener('click', (e) => {
   if (b) selectPart(b.dataset.id);
 });
 
-{
-  let down = false, lastX = 0;
-  viewer.addEventListener('pointerdown', (e) => {
-    down = true; lastX = e.clientX; viewer.setPointerCapture(e.pointerId);
-  });
-  viewer.addEventListener('pointermove', (e) => {
-    if (!down) return;
-    partScene.state.drag += (e.clientX - lastX) * 0.01;
-    lastX = e.clientX;
-  });
-  const up = () => { down = false; };
-  viewer.addEventListener('pointerup', up);
-  viewer.addEventListener('pointercancel', up);
-}
-
 renderList();
 selectPart(selected);
 
@@ -609,7 +634,7 @@ $('#decision-grid').innerHTML = DECISIONS
 // fire its trigger and would stay at opacity 0 once opened.
 
 if (!REDUCED) {
-  $$('.placeholder-note .wrap, .tablist').forEach((el) => {
+  $$('.asbuilt .sec-head, .gallery .shot, .method > div, .tablist').forEach((el) => {
     el.classList.add('reveal');
     gsap.to(el, {
       opacity: 1, y: 0, duration: 0.7, ease: 'power2.out',
@@ -621,7 +646,7 @@ if (!REDUCED) {
 /* ------------------------------------------------------------- sweeps */
 // One scan across the top edge as a section arrives. Once each — a beam that
 // loops is a screensaver, not a signal.
-$$('.placeholder-note, .tabs, .foot').forEach((el) => {
+$$('.asbuilt, .tabs, .foot').forEach((el) => {
   el.classList.add('sweep');
   ScrollTrigger.create({
     trigger: el,

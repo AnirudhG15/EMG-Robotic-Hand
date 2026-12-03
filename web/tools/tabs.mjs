@@ -11,7 +11,7 @@ for (const t of ['chain','parts','decisions']) {
   await p.waitForTimeout(2200);
   await p.screenshot({path:`/tmp/shots2/t-${t}.png`,animations:'disabled'});
 }
-await p.evaluate(()=>document.querySelector('.placeholder-note').scrollIntoView({behavior:'instant',block:'center'}));
+await p.evaluate(()=>document.querySelector('.asbuilt').scrollIntoView({behavior:'instant',block:'center'}));
 await p.waitForTimeout(1200);
 await p.screenshot({path:'/tmp/shots2/t-note.png',animations:'disabled'});
 console.log(errs.length?errs.join('\n'):'no errors');

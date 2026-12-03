@@ -132,7 +132,7 @@ const JOINT_OVERLAP = 2.0;
 // axial stretch, and a uniform trim below so the digit is only a little wider
 // than the fingers, which is what a thumb is.
 const AXIAL_THUMB = [1.05, 0.95];
-const THUMB_SCALE = 0.88;
+const THUMB_SCALE = 0.96;
 
 function classify(s) {
   if (!s.bore) return 'cap';
@@ -350,27 +350,34 @@ const SUBS = {
 // middle, the ring 4 mm, the little finger a full 15 mm -- and that arc is most
 // of what makes a hand read as a hand. The built hand in the photographs shows
 // exactly this stagger.
-const MCP_Y = 52;                 // middle-finger knuckle height
+// On the built hand each finger leaves the palm right at its top edge, with the
+// proximal cover starting there; buried deeper, 15 mm of finger went missing.
+const MCP_Y = 61;                 // middle-finger knuckle height
 
 // Relative digit lengths, middle finger = 1, as measured off the photographs
 // of the built hand (and within a few per cent of a human hand).
 const DIGIT_RATIO = { index: 0.90, middle: 1.0, ring: 0.95, pinky: 0.77 };
 
-// The printed fingers are long: in the photos the middle finger stands about
-// 1.2 palm-widths clear of the palm. This brings the model's to that.
-const DIGIT_GAIN = 1.16;
+// The printed fingers are long: on the built hand the middle finger stands
+// about 1.06 palm-lengths clear of the palm (measured off the back-of-hand
+// photo, tip to cover edge against cover edge to wrist). This brings the
+// model's to that.
+const DIGIT_GAIN = 1.4;
 
 const DIGITS = [
-  { id: 'index',  part: 'Index3',       x: -23.5, y: MCP_Y - 5,  z: 1,  tilt: -4, yaw: -3 },
-  { id: 'middle', part: 'Majeure3',     x: -2,    y: MCP_Y,      z: 0,  tilt: 0,  yaw: 0 },
-  { id: 'ring',   part: 'ringfinger3',  x: 17.5,  y: MCP_Y - 4,  z: -1, tilt: 5,  yaw: 3 },
-  { id: 'pinky',  part: 'Auriculaire3', x: 36,    y: MCP_Y - 15, z: -3, tilt: 11, yaw: 7 },
+  // Tilts are the splay of the open hand in the photographs: the index leans
+  // out about 7 degrees, the little finger about 13. (A positive rotation about
+  // Z leans a digit toward -X, the thumb side, so the fan is + to -.)
+  { id: 'index',  part: 'Index3',       x: -23.5, y: MCP_Y - 5,  z: 1,  tilt: 7,   yaw: -3 },
+  { id: 'middle', part: 'Majeure3',     x: -2,    y: MCP_Y,      z: 0,  tilt: 1,   yaw: 0 },
+  { id: 'ring',   part: 'ringfinger3',  x: 17.5,  y: MCP_Y - 4,  z: -1, tilt: -6,  yaw: 3 },
+  { id: 'pinky',  part: 'Auriculaire3', x: 36,    y: MCP_Y - 15, z: -3, tilt: -13, yaw: 7 },
 ];
 const THUMB_AT = new THREE.Vector3(-34, -6, -4);
 
 // Down the arm, from the photographs: palm, wrist hinge, a 74 mm wrist housing,
 // then the two shell sections butted end to end, then the end cap.
-const Y_WRIST_TOP = -64;
+const Y_WRIST_TOP = -60;
 const Y_WRIST_BOT = Y_WRIST_TOP - WRIST.LEN;
 
 // The servo bed: three cross plates, three servos above two. Each servo's ears
@@ -416,7 +423,7 @@ const T = {
   finger: (i) => [0.80 + i * 0.018, 0.90 + i * 0.018],
   cover: (i) => [0.875 + i * 0.015, 0.95 + i * 0.015],
 };
-const HAND_LIFT = { v: [0, 80, 0], at: T.handLift };
+const HAND_LIFT = { v: [0, 70, 0], at: T.handLift };
 
 /* ------------------------------------------------------------- assembly */
 
@@ -705,7 +712,7 @@ export function buildHandAssembly(parts) {
     holder.position.set(d.x, d.y, d.z);
     holder.scale.set(1, (refLen * DIGIT_RATIO[d.id] * DIGIT_GAIN) / f.userData.length, 1);
     // A finger pulls straight off its knuckle, along its own axis.
-    _ax.set(0, 1, 0).applyEuler(holder.rotation).multiplyScalar(72);
+    _ax.set(0, 1, 0).applyEuler(holder.rotation).multiplyScalar(54);
     add(holder, {
       sub: 'finger', id: d.part,
       label: `${d.id[0].toUpperCase()}${d.id.slice(1)} finger`,
@@ -728,10 +735,12 @@ export function buildHandAssembly(parts) {
     // Opposition is the whole point of a thumb. It sits low on the radial side,
     // aims up and out at about 45 degrees, and comes forward of the palm by
     // about 20 -- toward the palm side, where it can meet the fingers.
-    setEuler(holder, [-15, -16, 46]);
+    setEuler(holder, [-15, -16, 45]);
     holder.position.copy(THUMB_AT);
-    holder.scale.set(THUMB_SCALE, THUMB_SCALE * 1.12, THUMB_SCALE);
-    _ax.set(0, 1, 0).applyEuler(holder.rotation).multiplyScalar(66);
+    // Longer than the fingers' own proportion: in the photos the thumb reaches
+    // most of the way up the index's first segment.
+    holder.scale.set(THUMB_SCALE, THUMB_SCALE * 1.5, THUMB_SCALE);
+    _ax.set(0, 1, 0).applyEuler(holder.rotation).multiplyScalar(54);
     add(holder, {
       sub: 'finger', id: 'thumb5', label: 'Thumb', info: 'digit',
       moves: [HAND_LIFT, { v: [_ax.x - 10, _ax.y, _ax.z], at: T.finger(4) }],

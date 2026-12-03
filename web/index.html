@@ -149,19 +149,67 @@
 
 <div class="bus" aria-hidden="true"><i></i></div>
 
-<div class="placeholder-note">
+<section class="asbuilt" id="asbuilt" aria-labelledby="asbuilt-h">
   <div class="wrap">
-    <span class="tag">Real geometry</span>
-    <p>
-      Every printed part above is the actual mesh from
-      <code>hardware/Right_Hand_Parts</code> — 17 files, 215,000 triangles,
-      packed to 1.9&nbsp;MB. The digits ship as print plates of loose parts and
-      are reassembled here on the pin bores measured out of the meshes, at the
-      proportions of a human hand. Servos, boards and electrodes are bought
-      parts, modelled from their package dimensions.
-    </p>
+    <header class="sec-head">
+      <p class="eyebrow">As built</p>
+      <h2 id="asbuilt-h">The model, checked against the arm on the bench</h2>
+      <p class="sec-lede">
+        Printed in blue silk PLA and strung by hand. These photographs are what
+        the model above was rebuilt from &mdash; finger by finger, servo by servo.
+      </p>
+    </header>
+
+    <div class="gallery">
+      <figure class="shot" style="--ar: 920 / 1400">
+        <img src="/photos/build-back.webp" width="920" height="1400" loading="lazy" decoding="async"
+             alt="Back of the printed blue hand: covers on each finger's first segment and black socket screws at every joint">
+        <figcaption><b>Back of the hand</b>Covers over the first segment of each finger, a black socket screw at every joint.</figcaption>
+      </figure>
+      <figure class="shot" style="--ar: 980 / 1400">
+        <img src="/photos/build-palm.webp" width="980" height="1400" loading="lazy" decoding="async"
+             alt="Palm side of the hand: tendon lines visible at each finger joint and across the wrist hinge">
+        <figcaption><b>Palm</b>The tendons show at every joint and wrap the wrist hinge pin.</figcaption>
+      </figure>
+      <figure class="shot" style="--ar: 685 / 1400">
+        <img src="/photos/build-open.webp" width="685" height="1400" loading="lazy" decoding="async"
+             alt="Forearm open on the palm side: five servos with blue spools on a two-tier bed, braided lines running up to the wrist">
+        <figcaption><b>Forearm, open</b>Five MG996Rs in two tiers, ten lines up through the wrist.</figcaption>
+      </figure>
+      <figure class="shot" style="--ar: 419 / 1400">
+        <img src="/photos/build-side.webp" width="419" height="1400" loading="lazy" decoding="async"
+             alt="Side view of the arm: the back of the forearm bulges, the palm side is open">
+        <figcaption><b>Side</b>Deep back shell, open palm side.</figcaption>
+      </figure>
+    </div>
+
+    <div class="method">
+      <div>
+        <span class="tag">Real geometry</span>
+        <p>Every printed hand and forearm part is the actual mesh from
+          <code>hardware/Right_Hand_Parts</code> &mdash; 17 files, 215,000 triangles,
+          packed to 1.9&nbsp;MB. The digits arrive as plates of loose pieces and
+          are reassembled on the pin bores measured out of the meshes.</p>
+      </div>
+      <div>
+        <span class="tag">From the photos</span>
+        <p>The wrist rotation housing, the servo bed, the spools and the tendons
+          are not in the print files. They are modelled from these photographs,
+          and the servos from the MG996R datasheet: 40.7&nbsp;&times;&nbsp;19.7&nbsp;&times;&nbsp;42.9&nbsp;mm,
+          ears 26.6&nbsp;mm up, shaft 10.2&nbsp;mm in from the end.</p>
+      </div>
+      <div>
+        <span class="tag">Simulated teardown</span>
+        <p>Each part is a mass on a damped spring. Mass comes from mesh volume
+          &times; PLA density (1.24&nbsp;g/cm&sup3; at 55&nbsp;% fill); every spring has
+          the same stiffness, so heavy shells swing slowly and fingertips snap
+          (&omega;&nbsp;=&nbsp;&radic;(k/m)); damping ratio &zeta;&nbsp;=&nbsp;0.62.
+          Scrolling moves each anchor along the part&rsquo;s assembly axis, in the
+          order you would take the arm apart, integrated at 240&nbsp;Hz.</p>
+      </div>
+    </div>
   </div>
-</div>
+</section>
 
 <div class="bus" aria-hidden="true"><i></i></div>
 
@@ -209,11 +257,12 @@
     <!-- ---- components ---- -->
     <div class="tabpanel" role="tabpanel" id="panel-parts" aria-labelledby="tab-parts" tabindex="0" hidden>
       <header class="sec-head">
-        <p class="eyebrow">Bill of materials, in three dimensions</p>
+        <p class="eyebrow">Bill of materials</p>
         <h2>Every part, and why it is there</h2>
         <p class="sec-lede">
-          Thirteen components carry the whole design. Each is modelled from its
-          package dimensions — select any part to rotate it, or drag to spin.
+          Thirteen components carry the whole design. Where there is a photograph
+          of the real part it is shown, credited; the rest are shown as they
+          appear on the circuit drawing, with their actual values.
         </p>
       </header>
 
@@ -224,11 +273,12 @@
         </div>
 
         <div class="parts-stage">
-          <div class="parts-viewer" id="parts-viewer">
-            <canvas id="part-canvas" aria-hidden="true"></canvas>
-            <div class="parts-viewer-hint" aria-hidden="true">Drag to rotate</div>
+          <figure class="parts-viewer" id="parts-viewer">
+            <div class="pv-media" id="pv-media"></div>
+            <span class="pv-kind" id="pv-kind"></span>
             <div class="parts-badge" id="part-badge"></div>
-          </div>
+            <figcaption class="pv-credit" id="pv-credit"></figcaption>
+          </figure>
           <article class="parts-detail" id="part-detail" aria-live="polite"></article>
         </div>
       </div>

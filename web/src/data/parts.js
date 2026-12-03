@@ -1,8 +1,9 @@
 // Component catalogue.
 //
 // Every spec here is lifted from README.md and hardware/pcb/bom.csv — no invented
-// numbers. `model` names the procedural builder in three/components.js that draws
-// the part; `group` drives the filter rail.
+// numbers. `group` drives the filter rail. `photo` is a real photograph of the
+// part, with its credit and licence; a part without one is shown by its
+// schematic (src/data/schematics.js) rather than by an invented picture.
 
 // Each subsystem carries a hue. The same colour marks a part in the list, its
 // chip in the exploded view, and its emissive rim in 3D — so colour encodes
@@ -205,6 +206,18 @@ export const PARTS = [
   {
     id: 'esp32',
     model: 'devboard',
+    photo: {
+      src: '/photos/esp32-s3-devkitc-1.webp',
+      alt: 'ESP32-S3-DevKitC-1 development board, seen from above at an angle, with the ESP32-S3-WROOM-1 module at one end and two USB ports at the other',
+      fit: 'contain',
+      kind: 'Photograph',
+      credit: 'Espressif Systems',
+      source: 'ESP32-S3-DevKitC-1 documentation',
+      sourceUrl: 'https://github.com/espressif/esp-dev-kits',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      changes: 'converted to WebP',
+    },
     group: 'compute',
     designator: 'MCU',
     name: 'ESP32-S3',
@@ -226,6 +239,13 @@ export const PARTS = [
   {
     id: 'mg996r',
     model: 'servo',
+    photo: {
+      src: '/photos/mg996r-tier.webp',
+      alt: 'The upper tier of the servo bed: three black MG996R servos with pink labels, each with a blue printed spool and braided line tied across its horn',
+      fit: 'cover',
+      kind: 'Photograph · this build',
+      credit: 'the upper tier of the servo bed in this arm',
+    },
     group: 'actuation',
     designator: 'M1–M5',
     name: 'MG996R',
