@@ -1,5 +1,9 @@
 # EMG-Controlled Robotic Hand
 
+### [Open the interactive website &rarr;](https://anirudhg15.github.io/EMG-Robotic-Hand/)
+
+Explore the hand in 3D, scroll to take it apart part by part, follow the signal through the six-stage analog front end, and see every component with its schematic. Public, no sign-in, works on desktop and phone.
+
 A custom-built electromyography (EMG) controlled robotic hand that reads muscle electrical signals from the forearm, processes them in real time, and drives a servo-actuated mechanical hand. The system demonstrates end-to-end analog instrumentation design, signal conditioning, embedded firmware, and mechanical engineering.
 
 ## Overview

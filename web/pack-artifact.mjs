@@ -34,13 +34,19 @@ const packB64 = readFileSync(join(dist, 'handpack.bin')).toString('base64');
 // Photographs ride inline too, as data URIs. Every reference to
 // /photos/<file> in the markup and the bundle is swapped for its data URI; the
 // Components viewer reads the same map through window.__PHOTOS.
-const photoDir = join(dist, 'photos');
 const photos = {};
-for (const f of readdirSync(photoDir)) {
-  const type = f.endsWith('.webp') ? 'image/webp' : f.endsWith('.png') ? 'image/png' : 'image/jpeg';
-  photos[`/photos/${f}`] = `data:${type};base64,${readFileSync(join(photoDir, f)).toString('base64')}`;
-}
-const inlinePhotos = (text) => text.replace(/\/photos\/[\w.-]+\.(?:webp|png|jpe?g)/g, (m) => photos[m] || m);
+(function walk(rel) {
+  for (const e of readdirSync(join(dist, rel), { withFileTypes: true })) {
+    const r = `${rel}/${e.name}`;
+    if (e.isDirectory()) { walk(r); continue; }
+    if (!/\.(webp|png|jpe?g)$/.test(e.name)) continue;
+    const type = e.name.endsWith('.webp') ? 'image/webp' : e.name.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    photos[`/${r}`] = `data:${type};base64,${readFileSync(join(dist, r)).toString('base64')}`;
+  }
+})('photos');
+// Markup refers to photos relatively (photos/x.webp) so the build works under
+// any base path; the map is keyed /photos/x.webp, as the parts data spells it.
+const inlinePhotos = (text) => text.replace(/\/?photos\/[\w./-]+\.(?:webp|png|jpe?g)/g, (m) => photos[m.startsWith('/') ? m : `/${m}`] || m);
 const body = inlinePhotos(body0);
 
 // Take the font link from the built HTML so the two never drift apart.

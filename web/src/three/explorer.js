@@ -209,6 +209,12 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     // Scroll-driven camera offset, layered on top of whatever the viewer has
     // dragged to. Kept separate so a drag mid-teardown is not fought over.
     poseYaw: 0, posePitch: 0, poseLift: 0, poseDist: 1,
+    // Viewer zoom and pan, on top of everything else: pinch, Ctrl/Cmd+wheel or
+    // the +/- buttons. Pan follows zoom toward the cursor, and a selection pans
+    // to the part, so anything in the exploded view can be brought up close.
+    zoom: 1, targetZoom: 1,
+    pan: new THREE.Vector3(), targetPan: new THREE.Vector3(),
+    slide: -0.12,
     xray: 0, targetXray: 0,
     autoSpin: true,
   };
@@ -339,8 +345,57 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
 
   let dragging = false;
   let lastX = 0, lastY = 0, moved = 0;
+  const touches = new Map();
+  let pinchDist = 0;
+
+  const ZOOM_MIN = 0.26, ZOOM_MAX = 1.8;
+  const _plane = new THREE.Plane();
+  const _hitP = new THREE.Vector3();
+  const _dir = new THREE.Vector3();
+  const aim = new THREE.Vector3();      // the point the camera looked at last frame
+
+  // Zoom by a factor, holding the point under (cx, cy) still on screen. Moving
+  // the camera to zNew/zOld of its distance shrinks every on-screen offset from
+  // the aim point by that ratio, so panning by (1 - zNew/zOld) of the cursor's
+  // offset puts the point back under the cursor.
+  function zoomAt(factor, cx, cy) {
+    const zOld = state.targetZoom;
+    const zNew = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zOld * factor));
+    if (zNew === zOld) return;
+    if (cx != null) {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      camera.getWorldDirection(_dir);
+      _plane.setFromNormalAndCoplanarPoint(_dir, aim);
+      if (ray.ray.intersectPlane(_plane, _hitP)) {
+        state.targetPan.addScaledVector(_hitP.sub(aim), 1 - zNew / zOld);
+        state.targetPan.clampLength(0, 520);
+      }
+    }
+    state.targetZoom = zNew;
+  }
+
+  // Plain wheel scrolls the page -- that is what takes the arm apart. A pinch
+  // on a trackpad arrives as a wheel event with ctrlKey set, and Ctrl/Cmd+wheel
+  // is the desktop convention, so those zoom instead.
+  canvas.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    zoomAt(Math.exp(e.deltaY * 0.0025), e.clientX, e.clientY);
+  }, { passive: false });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        dragging = false;
+        moved = 99;
+        return;
+      }
+    }
     dragging = true; moved = 0;
     lastX = e.clientX; lastY = e.clientY;
     state.autoSpin = false;
@@ -351,6 +406,16 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
 
   canvas.addEventListener('pointermove', (e) => {
     pointerInside = true;
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        const dd = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0 && dd > 0) zoomAt(pinchDist / dd, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        pinchDist = dd;
+        return;
+      }
+    }
     if (dragging) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -369,13 +434,19 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
   });
 
   canvas.addEventListener('pointerup', (e) => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinchDist = 0;
     dragging = false;
     if (moved < 6) {
       const hit = pick(e.clientX, e.clientY);
       select(hit);
     }
   });
-  canvas.addEventListener('pointercancel', () => { dragging = false; });
+  canvas.addEventListener('pointercancel', (e) => {
+    touches.delete(e.pointerId);
+    pinchDist = 0;
+    dragging = false;
+  });
   canvas.addEventListener('pointerleave', () => {
     pointerInside = false;
     if (hovered) { hovered = null; if (onHover) onHover(null); }
@@ -394,6 +465,8 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     if (!selected) {
       state.targetLift = 34;
       state.targetDist = 680;
+      state.targetPan.set(0, 0, 0);
+      state.targetZoom = 1;
       state.targetXray = userXray ? 1 : 0;
       return;
     }
@@ -410,8 +483,13 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     _box.getBoundingSphere(_sph);
     const fov = camera.fov * Math.PI / 180;
     const need = (_sph.radius * 2.6) / Math.tan(fov / 2);
+    // Centre on the part in all three axes. Exploded, a part can be parked a
+    // long way off the arm's axis, and framing only its height left it off the
+    // side of the screen.
     state.targetLift = _sph.center.y;
-    state.targetDist = Math.max(300, Math.min(1000, need));
+    state.targetPan.set(_sph.center.x, 0, _sph.center.z);
+    state.targetZoom = 1;
+    state.targetDist = Math.max(260, Math.min(1000, need));
   }
 
   /* -------------------------------------------------------------- frame */
@@ -492,13 +570,20 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     // smoothing now, and a second easing on top would only add lag.
     state.explode = ease(state.explode, state.targetExplode, dt, REDUCED ? 60 : 0.03);
     // A selected part takes the framing; the scroll pose stands down meanwhile.
-    const pose = selected ? NEUTRAL_POSE : scrollPose;
+    // Selected, the part takes the framing -- but the viewing angle stays where
+    // the teardown has it, so the camera does not swing away mid-explode.
+    const pose = selected ? { ...NEUTRAL_POSE, yaw: scrollPose.yaw, pitch: scrollPose.pitch } : scrollPose;
     const kp = REDUCED ? 60 : 0.0042;
     state.poseYaw = ease(state.poseYaw, pose.yaw, dt, kp);
     state.posePitch = ease(state.posePitch, pose.pitch, dt, kp);
     state.poseLift = ease(state.poseLift, pose.lift, dt, kp);
     state.poseDist = ease(state.poseDist, pose.dist, dt, kp);
     state.xray = ease(state.xray, state.targetXray, dt, 0.009);
+    state.zoom = ease(state.zoom, state.targetZoom, dt, REDUCED ? 60 : 0.012);
+    state.pan.lerp(state.targetPan, REDUCED ? 1 : 1 - Math.exp(-dt * 0.008));
+    // The model sits right of centre to clear the headline, and left of centre
+    // once a part is selected, to clear the detail panel on the right.
+    state.slide = ease(state.slide, selected ? 0.14 : -0.12, dt, REDUCED ? 60 : 0.006);
 
     if (hand) {
       sim.step(state.explode, dt);
@@ -540,7 +625,7 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     // considerably more distance or the arm fills the screen and lands on the
     // headline.
     const portrait = canvas.clientHeight > canvas.clientWidth * 1.15;
-    const d = state.dist * state.poseDist * (portrait ? 1.5 : 1);
+    const d = state.dist * state.poseDist * state.zoom * (portrait ? 1.5 : 1);
     const yaw = state.yaw + state.poseYaw;
     const pitch = Math.max(-0.5, Math.min(0.7, state.pitch + state.posePitch));
     const cp = Math.cos(pitch);
@@ -550,6 +635,7 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       lift + Math.sin(pitch) * d + 60,
       Math.cos(yaw) * d * cp,
     );
+    camera.position.add(state.pan);
     aimRig(yaw);
 
     // On a portrait viewport the copy owns the top of the screen and the detail
@@ -558,7 +644,7 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     // Once the teardown starts the chapter copy moves to the bottom instead, so
     // the aim swings the other way and the model rides above it.
     const lead = Math.min(1, state.explode / 0.1);
-    target.set(0, lift + (portrait ? visH * (0.20 - 0.36 * lead) : 0), 0);
+    target.set(0, lift + (portrait ? visH * (0.20 - 0.36 * lead) : 0), 0).add(state.pan);
 
     // On a wide viewport the headline owns the left third, so the model is
     // pushed right of centre. Sliding the camera sideways rather than turning it
@@ -566,11 +652,12 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     if (!portrait) {
       const visW = visH * (canvas.clientWidth / canvas.clientHeight);
       _right.set(camera.matrixWorld.elements[0], 0, camera.matrixWorld.elements[2]).normalize();
-      _right.multiplyScalar(-visW * 0.12);
+      _right.multiplyScalar(visW * state.slide);
       camera.position.add(_right);
       target.add(_right);
     }
     camera.lookAt(target);
+    aim.copy(target);
 
     composer.render();
   }
@@ -599,6 +686,7 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       state.poseLift = pose.lift; state.poseDist = pose.dist;
       state.yaw = state.targetYaw; state.pitch = state.targetPitch;
       state.dist = state.targetDist; state.lift = state.targetLift;
+      state.zoom = state.targetZoom; state.pan.copy(state.targetPan);
     },
     // Camera choreography for the scroll teardown. A shot list keyed to scroll
     // progress: the arm turns to show its open palm side as the first shells
@@ -618,6 +706,8 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       scrollPose.dist = a[3] + (b[3] - a[3]) * t;
     },
     setXray: (v) => { userXray = v > 0.5; state.targetXray = v; },
+    // Button zoom, about the middle of the view.
+    zoomBy: (f) => zoomAt(f),
     // Back to the hero view by the short way round. Auto-spin keeps adding to
     // the yaw, so after a minute on the page the resting angle is several turns
     // behind; easing straight to it would unwind every one of them. Aim instead
@@ -629,6 +719,8 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       state.targetPitch = 0.06;
       state.targetDist = 680;
       state.targetLift = 34;
+      state.targetZoom = 1;
+      state.targetPan.set(0, 0, 0);
       dragged = false;
       state.autoSpin = state.targetExplode < 0.015;
       spinPaused = !state.autoSpin;

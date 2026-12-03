@@ -230,6 +230,9 @@ xrayBtn.addEventListener('click', () => {
   explorer.setXray(xray ? 1 : 0);
 });
 
+$('#ctl-zoom-in').addEventListener('click', () => explorer.zoomBy(0.78));
+$('#ctl-zoom-out').addEventListener('click', () => explorer.zoomBy(1 / 0.78));
+
 // Reset means the view the page opens on: camera home, nothing selected,
 // x-ray off -- and, if the arm has been scrolled apart, scrolled back to the
 // top so it reassembles. Resetting only the camera mid-teardown left the arm
@@ -524,7 +527,8 @@ const partsLayout = $('.parts-layout');
 
 // Photographs ride inline in the single-file build; on the dev server they are
 // plain files under public/photos.
-const photoSrc = (src) => (window.__PHOTOS && window.__PHOTOS[src]) || src;
+const photoSrc = (src) => (window.__PHOTOS && window.__PHOTOS[src])
+  || `${import.meta.env.BASE_URL}${src.replace(/^\//, '')}`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function showMedia(p) {

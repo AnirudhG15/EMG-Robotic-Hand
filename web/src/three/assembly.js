@@ -681,7 +681,7 @@ export function buildHandAssembly(parts) {
     const u = unit(cover, { up: [-90, 0, 0] });
     u.position.set(0, 6, 12);
     add(u, {
-      sub: 'palm', id: 'topsurfaceUP6', label: 'Back-of-hand covers', info: 'palm',
+      sub: 'palm', id: 'topsurfaceUP6', label: 'Hand cover', info: 'palm',
       moves: [HAND_LIFT, { v: [0, 0, 70], at: T.palm }],
     });
   }

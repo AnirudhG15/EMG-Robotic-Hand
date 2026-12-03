@@ -61,8 +61,8 @@ async function fetchPack() {
   return Promise.all([
     // Root-absolute: the pack lives in public/ and is served from the site root,
     // and the dev tool pages under /tools/ have to reach it too.
-    fetch('/handpack.json').then((r) => r.json()),
-    fetch('/handpack.bin').then((r) => r.arrayBuffer()),
+    fetch(`${import.meta.env.BASE_URL}handpack.json`).then((r) => r.json()),
+    fetch(`${import.meta.env.BASE_URL}handpack.bin`).then((r) => r.arrayBuffer()),
   ]);
 }
 

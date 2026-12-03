@@ -335,3 +335,24 @@ export const CHAIN = [
   { n: 5, name: 'Precision rectifier', part: '2 × 1N4148', spec: 'AC→DC', detail: 'Diodes inside the feedback loop cancel the forward drop.' },
   { n: 6, name: 'Envelope smoothing', part: 'R 10 kΩ · C 1 µF', spec: '16 Hz', detail: 'Extracts the outline of the burst. Feeds the ADC.' },
 ];
+
+// Photographs fetched from Wikimedia Commons (web/src/data/photo-credits.json),
+// each with its author and licence. A part that already carries its own photo
+// keeps it; the glob comes back empty if the file is not there yet.
+const credits = Object.values(import.meta.glob('./photo-credits.json', { eager: true, import: 'default' }))[0] || {};
+for (const p of PARTS) {
+  const c = credits[p.id];
+  if (!c || p.photo) continue;
+  p.photo = {
+    src: c.file,
+    alt: c.description,
+    fit: 'contain',
+    kind: c.exact ? 'Photograph' : 'Photograph · same type of part',
+    credit: c.author || 'Wikimedia Commons contributor',
+    source: (c.title || 'Wikimedia Commons').replace(/^File:/, ''),
+    sourceUrl: c.sourceUrl,
+    license: c.license,
+    licenseUrl: c.licenseUrl,
+    changes: c.changes,
+  };
+}

@@ -49,8 +49,8 @@ export const HAND_INFO = {
   },
   palm: {
     kind: 'Printed · PLA',
-    title: 'Back-of-hand covers',
-    body: 'Three panels that close the back of the hand: the main panel with the InMoov name embossed in it, which the index and middle fingers leave from, and two angled panels for the ring and little fingers. Each is held by black socket screws.',
+    title: 'Hand cover',
+    body: 'The cover over the back of the hand, in three panels: the main panel with the InMoov name embossed in it, which the index and middle fingers leave from, and two angled panels for the ring and little fingers. Each is held by black socket screws.',
     why: 'Splitting the back into panels that follow the knuckle line is what lets each finger leave the palm at its own height -- the little finger a full 20 mm below the middle -- the way a human hand does.',
     facts: [['Panels', '3'], ['Span', '94 × 112 mm'], ['Fixing', 'Socket screws']],
   },

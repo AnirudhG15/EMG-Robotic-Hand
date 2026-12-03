@@ -473,12 +473,17 @@ body[data-index-open="true"] .stage-head { opacity: .12; }
   background: currentColor; opacity: .5;
 }
 .ctl[aria-pressed="true"] .ctl-dot { opacity: 1; }
+.ctl-zoom { display: inline-flex; gap: .3rem; }
+.ctl-sq {
+  width: 2.15rem; height: 2.15rem; padding: 0; justify-content: center;
+  font-size: 1.05rem; font-weight: 600; letter-spacing: 0; line-height: 1;
+}
 .ctl-tip {
   margin: 0; font-family: var(--font-mono); font-size: .68rem;
   letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint);
   padding-left: .4rem;
 }
-@media (max-width: 1500px) { .ctl-tip { display: none; } }
+@media (max-width: 1680px) { .ctl-tip { display: none; } }
 
 /* selection panel */
 .inspect {
@@ -1050,3 +1055,8 @@ body[data-index-open="true"] .stage-head { opacity: .12; }
   .reveal { opacity: 1 !important; transform: none !important; }
   .scroll-cue { display: none; }
 }
+
+/* A selected part brings up its detail panel, which takes over from the
+   chapter narration -- and the model slides left into the space the copy held. */
+.chapters { transition: opacity .35s ease, visibility .35s; }
+body[data-selected="true"] .chapters { opacity: 0; visibility: hidden; }

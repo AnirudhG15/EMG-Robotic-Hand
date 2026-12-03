@@ -88,7 +88,11 @@
     </button>
     <button type="button" class="ctl" id="ctl-index" aria-expanded="false" aria-controls="index">All parts</button>
     <button type="button" class="ctl" id="ctl-reset">Reset view</button>
-    <p class="ctl-tip">Drag to rotate · Click a part</p>
+    <div class="ctl-zoom" role="group" aria-label="Zoom">
+      <button type="button" class="ctl ctl-sq" id="ctl-zoom-out" aria-label="Zoom out">&minus;</button>
+      <button type="button" class="ctl ctl-sq" id="ctl-zoom-in" aria-label="Zoom in">+</button>
+    </div>
+    <p class="ctl-tip">Drag to rotate · Pinch or Ctrl-scroll to zoom · Click a part</p>
   </div>
 
   <!-- selection panel -->
@@ -162,22 +166,22 @@
 
     <div class="gallery">
       <figure class="shot" style="--ar: 920 / 1400">
-        <img src="/photos/build-back.webp" width="920" height="1400" loading="lazy" decoding="async"
+        <img src="photos/build-back.webp" width="920" height="1400" loading="lazy" decoding="async"
              alt="Back of the printed blue hand: covers on each finger's first segment and black socket screws at every joint">
         <figcaption><b>Back of the hand</b>Covers over the first segment of each finger, a black socket screw at every joint.</figcaption>
       </figure>
       <figure class="shot" style="--ar: 980 / 1400">
-        <img src="/photos/build-palm.webp" width="980" height="1400" loading="lazy" decoding="async"
+        <img src="photos/build-palm.webp" width="980" height="1400" loading="lazy" decoding="async"
              alt="Palm side of the hand: tendon lines visible at each finger joint and across the wrist hinge">
         <figcaption><b>Palm</b>The tendons show at every joint and wrap the wrist hinge pin.</figcaption>
       </figure>
       <figure class="shot" style="--ar: 685 / 1400">
-        <img src="/photos/build-open.webp" width="685" height="1400" loading="lazy" decoding="async"
+        <img src="photos/build-open.webp" width="685" height="1400" loading="lazy" decoding="async"
              alt="Forearm open on the palm side: five servos with blue spools on a two-tier bed, braided lines running up to the wrist">
         <figcaption><b>Forearm, open</b>Five MG996Rs in two tiers, ten lines up through the wrist.</figcaption>
       </figure>
       <figure class="shot" style="--ar: 419 / 1400">
-        <img src="/photos/build-side.webp" width="419" height="1400" loading="lazy" decoding="async"
+        <img src="photos/build-side.webp" width="419" height="1400" loading="lazy" decoding="async"
              alt="Side view of the arm: the back of the forearm bulges, the palm side is open">
         <figcaption><b>Side</b>Deep back shell, open palm side.</figcaption>
       </figure>
