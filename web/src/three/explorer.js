@@ -6,9 +6,25 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { loadHandPack } from './handpack.js';
-import { buildHandAssembly, setExplode } from './assembly.js';
+import { buildHandAssembly } from './assembly.js';
+import { createExplodeSim } from './physics.js';
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The teardown's shot list: [scroll progress, yaw offset, pitch offset, lift
+// offset (mm), distance multiplier], relative to the resting hero view. Yaw
+// pi turns the camera to the palm side, where the forearm is open.
+const SHOTS = [
+  [0.00, 0.00, 0.00, 0, 1.00],
+  [0.08, 0.50, 0.04, -60, 1.04],
+  [0.27, 3.28, 0.10, -212, 1.10],
+  [0.36, 3.34, 0.12, -214, 1.14],
+  [0.50, 3.46, 0.16, -206, 1.40],
+  [0.60, 3.54, 0.18, -170, 1.56],
+  [0.76, 3.62, 0.20, -110, 1.70],
+  [0.92, 3.68, 0.22, -70, 1.76],
+  [1.00, 3.70, 0.22, -66, 1.78],
+]
 
 // Every animated value is a target the frame loop eases toward with a
 // time-based exponential, so input never steps the model — it glides. One
@@ -113,13 +129,18 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
   scene.add(new THREE.AmbientLight(0xffffff, 0.05));
   scene.add(new THREE.HemisphereLight(0xdce8ff, 0x8c98b0, 0.16));
 
-  const key = new THREE.DirectionalLight(0xfffdf8, 1.55);
+  // The rig turns with the camera. The scroll teardown swings the view round to
+  // the palm side, where the open forearm is, and a fixed key light would leave
+  // that whole side in silhouette. Lights authored relative to the lens keep the
+  // product-shot lighting -- key high and to one side, cool fill, blue rim --
+  // whichever way the arm is facing.
+  const key = new THREE.DirectionalLight(0xfffdf8, 1.6);
   key.position.set(260, 420, 340);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 80;
   key.shadow.camera.far = 1400;
-  const S = 320;
+  const S = 430;
   Object.assign(key.shadow.camera, { left: -S, right: S, top: S, bottom: -S });
   key.shadow.bias = -0.0008;
   key.shadow.normalBias = 1.2;
@@ -131,16 +152,21 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
 
   // On a bright ground a white model loses its edge, so the rim is the light
   // doing the most work here -- it is what draws the silhouette.
-  const rim = new THREE.DirectionalLight(0x2f5cd8, 1.15);
+  const rim = new THREE.DirectionalLight(0x8fb4ff, 1.0);
   rim.position.set(-120, 200, -420);
   scene.add(rim);
+  const RIG = [[key, 260, 420, 340], [fill, -380, 90, 180], [rim, -120, 200, -420]];
+  function aimRig(yaw) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (const [l, x, y, z] of RIG) l.position.set(x * c + z * s, y, -x * s + z * c);
+  }
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(3000, 3000),
     new THREE.ShadowMaterial({ opacity: 0.30, color: 0x1d2942 }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -330;
+  floor.position.y = -430;
   floor.receiveShadow = true;
   scene.add(floor);
 
@@ -179,39 +205,55 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     explode: 0, targetExplode: 0,
     // Scroll-driven camera offset, layered on top of whatever the viewer has
     // dragged to. Kept separate so a drag mid-teardown is not fought over.
-    poseYaw: 0, targetPoseYaw: 0,
-    posePitch: 0, targetPosePitch: 0,
+    poseYaw: 0, posePitch: 0, poseLift: 0, poseDist: 1,
     xray: 0, targetXray: 0,
     autoSpin: true,
   };
   // Remembers whether the viewer asked for x-ray, so auto-opening the shell to
   // reveal an enclosed part can be undone without overriding their choice.
   let userXray = false;
+  // The view the hero rests on, and whether scrolling has paused the spin.
+  const REST_YAW = -0.35;
+  let spinPaused = false;
+  let dragged = false;
+  const NEUTRAL_POSE = { yaw: 0, pitch: 0, lift: 0, dist: 1 };
+  const scrollPose = { ...NEUTRAL_POSE };
 
   let hand = null;
+  let sim = null;
   let items = [];
   let hovered = null;
   let selected = null;
   let lastT = 0;
   let ready = false;
 
-  // Printed PLA as it photographs: bright, slightly warm white with a tight
-  // specular. Roughness low enough to catch the softbox, high enough that it
-  // still reads as plastic rather than ceramic.
-  // Printed PLA on a bright ground.
+  // Blue silk PLA, as the arm is actually printed.
   //
-  // White filament was the obvious choice against a dark page and is the wrong
-  // one here: a white model on a white sweep has no silhouette, and no amount of
-  // ambient occlusion recovers it. The model is silver-grey PLA now -- a real
-  // filament, and the value every product photographer reaches for when the
-  // background is paper. Its lit faces still come up near-white, so it reads as
-  // a bright object; its shaded faces have somewhere to go.
-  const BASE = { color: 0xb9c3d4, roughness: 0.47, metalness: 0.03 };
+  // Silk filament is ordinary PLA with a pearlescent additive: the colour is a
+  // saturated royal blue, but the surface carries a bright, slightly metallic
+  // sheen that follows the layer lines. A clearcoat over a mid-roughness base
+  // is the cheapest model of that -- the base gives the colour and its soft
+  // falloff, the coat gives the glossy streak the photographs are full of.
+  const BASE = {
+    color: 0x2858e0, roughness: 0.4, metalness: 0.26,
+    clearcoat: 0.38, clearcoatRoughness: 0.24,
+    // The pearl additive glows at grazing angles; sheen is the cheap model.
+    sheen: 0.55, sheenRoughness: 0.42, sheenColor: new THREE.Color(0x9fc2ff),
+  };
+  const BASE_COLOR = new THREE.Color(BASE.color);
+  const LIFT = new THREE.Color(0xd9e6ff);
 
-  loadHandPack(new THREE.MeshStandardMaterial(BASE)).then((parts) => {
+  loadHandPack(new THREE.MeshPhysicalMaterial(BASE)).then((parts) => {
     hand = buildHandAssembly(parts);
     scene.add(hand);
     items = hand.userData.items;
+
+    sim = createExplodeSim({ reduced: REDUCED });
+    for (const it of items) {
+      sim.add(it, { moves: it.userData.moves, mass: it.userData.mass, fade: it.userData.fade });
+    }
+    for (const e of hand.userData.extraBodies) sim.add(e.obj, e);
+    sim.snap(state.explode);
 
     // One material per item so hover, selection and x-ray can act on a single
     // part without touching the rest of the model.
@@ -220,15 +262,31 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       // recompile, which is why fading silently did nothing when it was toggled
       // per frame. depthWrite carries the cost instead — at full opacity these
       // still depth-sort like opaque geometry.
-      const mat = new THREE.MeshStandardMaterial({ ...BASE, transparent: true });
+      const mat = new THREE.MeshPhysicalMaterial({ ...BASE, transparent: true });
+      let printed = false;
       it.traverse((m) => {
         if (!m.isMesh) return;
-        if (it.userData.sub === 'electronics') { m.userData.keepMat = true; return; }
+        // Bought parts -- servo cases, horns, screws, line, boards -- keep the
+        // materials they were built with.
+        if (m.userData.keepMat) return;
         m.material = mat;
+        printed = true;
         m.castShadow = it.userData.sub === 'shell' || it.userData.sub === 'palm';
         m.receiveShadow = false;
       });
-      it.userData.mat = it.userData.sub === 'electronics' ? null : mat;
+      it.userData.mat = printed ? mat : null;
+      // Items that fade out of the teardown (the tendons) get a private copy of
+      // their material so nothing else that shares it fades with them.
+      if (it.userData.fade) {
+        const fm = new Map();
+        it.traverse((m) => {
+          if (!m.isMesh) return;
+          if (!fm.has(m.material)) fm.set(m.material, m.material.clone());
+          m.material = fm.get(m.material);
+          m.material.transparent = true;
+        });
+        it.userData.fadeMats = [...fm.values()];
+      }
     }
     ready = true;
     if (onReady) onReady(items.map((it) => ({
@@ -259,7 +317,7 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
 
     // Once the shells are see-through, clicking should reach what is visible
     // behind them, so skip a hit the viewer can no longer really see.
-    const seeThrough = Math.max(state.xray, Math.min(1, state.explode * 1.6)) > 0.45;
+    const seeThrough = state.xray > 0.45;
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.sub) o = o.parent;
@@ -282,6 +340,8 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     dragging = true; moved = 0;
     lastX = e.clientX; lastY = e.clientY;
     state.autoSpin = false;
+    dragged = true;
+    spinPaused = false;
     canvas.setPointerCapture(e.pointerId);
   });
 
@@ -404,6 +464,19 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     if (ready) checkQuality(dt);
     if (!REDUCED) backdrop.material.uniforms.uTime.value += dt * 0.001;
 
+    // Scrolling hands the camera to the teardown. Auto-spin stops, and the base
+    // yaw settles on the nearest turn of the resting angle, so the choreography
+    // below always starts from the same view however long the hero was spinning.
+    const scrolled = state.targetExplode > 0.015;
+    if (scrolled && state.autoSpin && !dragged) {
+      const TAU = Math.PI * 2;
+      state.targetYaw = REST_YAW + Math.round((state.targetYaw - REST_YAW) / TAU) * TAU;
+      state.autoSpin = false;
+      spinPaused = true;
+    } else if (!scrolled && spinPaused) {
+      state.autoSpin = true;
+      spinPaused = false;
+    }
     if (state.autoSpin && !REDUCED && !selected) state.targetYaw += dt * 0.00022;
 
     const k = REDUCED ? 60 : 0.0062;
@@ -411,71 +484,74 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
     state.pitch = ease(state.pitch, state.targetPitch, dt, k);
     state.dist = ease(state.dist, state.targetDist, dt, k * 0.8);
     state.lift = ease(state.lift, state.targetLift, dt, k * 0.8);
-    state.explode = ease(state.explode, state.targetExplode, dt, 0.011);
-    state.poseYaw = ease(state.poseYaw, state.targetPoseYaw, dt, 0.008);
-    state.posePitch = ease(state.posePitch, state.targetPosePitch, dt, 0.008);
+    // The scroll value goes to the springs almost directly: the physics is the
+    // smoothing now, and a second easing on top would only add lag.
+    state.explode = ease(state.explode, state.targetExplode, dt, REDUCED ? 60 : 0.03);
+    // A selected part takes the framing; the scroll pose stands down meanwhile.
+    const pose = selected ? NEUTRAL_POSE : scrollPose;
+    const kp = REDUCED ? 60 : 0.0042;
+    state.poseYaw = ease(state.poseYaw, pose.yaw, dt, kp);
+    state.posePitch = ease(state.posePitch, pose.pitch, dt, kp);
+    state.poseLift = ease(state.poseLift, pose.lift, dt, kp);
+    state.poseDist = ease(state.poseDist, pose.dist, dt, kp);
     state.xray = ease(state.xray, state.targetXray, dt, 0.009);
 
     if (hand) {
-      setExplode(hand, state.explode);
+      sim.step(state.explode, dt);
 
-      // Shells fade as x-ray rises or the model opens, revealing the servos and
-      // boards inside without having to hide them outright.
-      const open = Math.max(state.xray, Math.min(1, state.explode * 1.6));
       for (const it of items) {
+        if (it.userData.fadeMats) {
+          const o = it.userData.body ? it.userData.body.opacity : 1;
+          for (const fm of it.userData.fadeMats) fm.opacity = o;
+          it.visible = o > 0.01;
+        }
         const m = it.userData.mat;
         if (!m) continue;
         const isShell = it.userData.sub === 'shell';
         const dim = selected && selected !== it ? 0.5 : 1;
-        // A shell fading to 0.18 disappeared entirely against a bright ground —
-        // on a dark page that residue still read as a ghost. It stops at 0.34
-        // here, which is enough to keep the enclosure's outline while the parts
-        // inside it stay the subject.
-        const targetOp = isShell ? (1 - open * 0.66) * dim : dim;
+        // X-ray thins the shells to an outline; the teardown itself no longer
+        // needs to, because the shells physically come off.
+        const targetOp = isShell ? (1 - state.xray * 0.66) * dim : dim;
         m.opacity = targetOp;
         m.depthWrite = targetOp > 0.9;
 
-        // Hover and selection read as a TINT here, not a glow. On a dark page an
-        // emissive lift was the obvious signal; against a bright ground it barely
-        // registers, and what does register is the part changing colour. So the
-        // albedo is blended toward the subsystem hue and the emissive is left as
-        // a trace to keep a selected part from going flat in shadow.
-        const k = it === hovered ? 0.30 : it === selected ? 0.62 : 0;
-        if (k === 0) {
-          if (m.userData.tinted) { m.color.setHex(BASE.color); m.userData.tinted = false; }
+        // Hover and selection light the part up: the albedo lifts toward a pale
+        // tint of its subsystem colour and picks up a trace of glow. On a blue
+        // print a plain hue tint would vanish into the blue; brightening reads.
+        const kk = it === hovered ? 0.34 : it === selected ? 0.6 : 0;
+        if (kk === 0) {
+          if (m.userData.tinted) { m.color.copy(BASE_COLOR); m.userData.tinted = false; }
           m.emissiveIntensity = 0;
         } else {
-          _tint.setHex(it.userData.hue);
-          m.color.setHex(BASE.color).lerp(_tint, k * 0.55);
-          m.emissive.copy(_tint);
-          m.emissiveIntensity = k * 0.12;
+          _tint.setHex(it.userData.hue).lerp(LIFT, 0.55);
+          m.color.copy(BASE_COLOR).lerp(_tint, kk * 0.75);
+          m.emissive.setHex(it.userData.hue);
+          m.emissiveIntensity = kk * 0.22;
           m.userData.tinted = true;
         }
       }
     }
 
-    // The camera pulls back as the model opens, or the spread parts leave frame.
     // A portrait viewport is much narrower than the model is tall, so it needs
-    // considerably more distance or the hand fills the screen and lands on the
+    // considerably more distance or the arm fills the screen and lands on the
     // headline.
     const portrait = canvas.clientHeight > canvas.clientWidth * 1.15;
-    const d = state.dist * (1 + state.explode * 0.95) * (portrait ? 1.5 : 1);
+    const d = state.dist * state.poseDist * (portrait ? 1.5 : 1);
     const yaw = state.yaw + state.poseYaw;
     const pitch = Math.max(-0.5, Math.min(0.7, state.pitch + state.posePitch));
     const cp = Math.cos(pitch);
+    const lift = state.lift + state.poseLift;
     camera.position.set(
       Math.sin(yaw) * d * cp,
-      state.lift + Math.sin(pitch) * d + 60,
+      lift + Math.sin(pitch) * d + 60,
       Math.cos(yaw) * d * cp,
     );
+    aimRig(yaw);
 
     // On a portrait viewport the copy owns the top of the screen and the detail
     // panel is a bottom sheet, so the model is aimed low to sit between them.
     const visH = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2);
-    // At rest the framing is on the hand and the forearm runs out of the bottom
-    // of the shot. Opened up, the forearm is the subject too, so the aim drops
-    // to the middle of the whole assembly rather than staying on the knuckles.
-    target.set(0, state.lift - state.explode * 82 + (portrait ? visH * 0.20 : 0), 0);
+    target.set(0, lift + (portrait ? visH * 0.20 : 0), 0);
 
     // On a wide viewport the headline owns the left third, so the model is
     // pushed right of centre. Sliding the camera sideways rather than turning it
@@ -507,19 +583,40 @@ export function createExplorer(canvas, { onHover, onSelect, onReady, onError } =
       if (onHover) onHover(it ? it.userData : null);
     },
     setExplode: (v) => { state.targetExplode = v; },
-    // Camera choreography for the scroll teardown: a slow third of a turn and a
-    // gentle climb, eased by the same frame loop as everything else so it never
-    // steps with the scroll wheel.
+    // Dev probe: jump straight to the settled pose for the current target.
+    settle: () => {
+      state.explode = state.targetExplode;
+      if (sim) sim.snap(state.explode);
+      const pose = selected ? NEUTRAL_POSE : scrollPose;
+      state.poseYaw = pose.yaw; state.posePitch = pose.pitch;
+      state.poseLift = pose.lift; state.poseDist = pose.dist;
+      state.yaw = state.targetYaw; state.pitch = state.targetPitch;
+      state.dist = state.targetDist; state.lift = state.targetLift;
+    },
+    // Camera choreography for the scroll teardown. A shot list keyed to scroll
+    // progress: the arm turns to show its open palm side as the first shells
+    // come off -- the view in the build photos -- then the camera pulls back and
+    // rises as the servo bed, the palm and finally the digits come apart. The
+    // frame loop eases toward each target, so the camera never steps.
     setScrollPose: (p) => {
-      const k = p * p * (3 - 2 * p);
-      state.targetPoseYaw = k * 1.15;
-      state.targetPosePitch = k * 0.22;
+      let i = 0;
+      while (i < SHOTS.length - 2 && p > SHOTS[i + 1][0]) i++;
+      const [p0, ...a] = SHOTS[i];
+      const [p1, ...b] = SHOTS[i + 1];
+      let t = Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
+      t = t * t * (3 - 2 * t);
+      scrollPose.yaw = a[0] + (b[0] - a[0]) * t;
+      scrollPose.pitch = a[1] + (b[1] - a[1]) * t;
+      scrollPose.lift = a[2] + (b[2] - a[2]) * t;
+      scrollPose.dist = a[3] + (b[3] - a[3]) * t;
     },
     setXray: (v) => { userXray = v > 0.5; state.targetXray = v; },
     resetView: () => {
       select(null);
-      state.targetYaw = -0.35; state.targetPitch = 0.06; state.autoSpin = true;
-      state.targetPoseYaw = 0; state.targetPosePitch = 0;
+      state.targetYaw = REST_YAW; state.targetPitch = 0.06;
+      dragged = false;
+      state.autoSpin = state.targetExplode < 0.015;
+      spinPaused = !state.autoSpin;
     },
     get items() { return items; },
   };

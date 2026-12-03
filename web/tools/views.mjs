@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 const VIEWS = [
   ['front',  { targetYaw: 0,     targetPitch: 0.00, targetDist: 300, targetLift: 55 }],
   ['back',   { targetYaw: 3.1416, targetPitch: 0.00, targetDist: 300, targetLift: 55 }],

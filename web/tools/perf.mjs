@@ -1,7 +1,7 @@
 // Frame cost of the background field, measured on its own: the WebGL hero is
 // software-rendered here and would drown everything else out.
 import { chromium } from 'playwright';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
 await p.goto('about:blank');
 await p.addScriptTag({ path: 'dist/assets/' + (await p.evaluate(() => 1), '') }).catch(() => {});

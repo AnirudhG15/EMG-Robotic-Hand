@@ -1,7 +1,7 @@
 // Dev-only check: reduced motion, tab semantics, keyboard focus, heading order.
 import { chromium } from 'playwright';
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 const p = await ctx.newPage();
@@ -14,7 +14,7 @@ await p.screenshot({ path: '/tmp/shots2/rm-hero.png' });
 
 // Every panel must render fully once opened, with nothing stranded at opacity 0.
 const panelReport = [];
-for (const id of ['chain', 'parts', 'decisions', 'bom']) {
+for (const id of ['chain', 'parts', 'decisions']) {
   await p.evaluate((t) => document.querySelector(`#tab-${t}`).click(), id);
   await p.waitForTimeout(2500);
   const r = await p.evaluate((t) => {

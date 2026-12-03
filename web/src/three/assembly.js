@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { buildComponent } from './components.js';
+import {
+  MAT, MG996R, SPOOL, WRIST, buildServo, buildSpool, buildPlate, buildWristHousing,
+  lineTube, servoLead,
+} from './forearm.js';
+import { meshVolume, PLA_DENSITY, FILL } from './physics.js';
 
 // Builds an upright right hand and forearm from the real InMoov print files.
 //
@@ -83,12 +88,9 @@ function unit(part, { up = [0, 0, 0], roll = [0, 0, 0] } = {}) {
 // proximal, middle, distal, in descending length, which matches real finger
 // proportions. The three shorter ones are the joint pieces that sit between
 // them. Stacking them along +Y rebuilds the digit.
-const jointMat = new THREE.MeshStandardMaterial({
-  color: 0xd7dbe2, roughness: 0.16, metalness: 0.98,
-});
-const tendonMat = new THREE.MeshStandardMaterial({
-  color: 0xf2f4f8, roughness: 0.35, metalness: 0.0,
-});
+// Black-oxide socket heads and the braided line, as on the built hand.
+const jointMat = MAT.screw;
+const tendonMat = MAT.line;
 
 // What is actually on a finger plate, and how it goes together.
 //
@@ -151,18 +153,26 @@ function place(mesh, vc, noseUp = false) {
   mesh.quaternion.copy(alignPrintAxisToY(vc, noseUp));
 }
 
-// Two chrome screw heads at the ends of a bore. Every photograph of one of these
-// hands shows them, and they are the only non-printed thing on a finger.
+// Two black socket-head screws at the ends of a bore -- the pin each joint turns
+// on. They are the only bought part on a finger, and every photograph of the
+// built hand shows them standing proud of the knuckles.
+const _headGeo = new THREE.CylinderGeometry(1, 1, 1, 18).rotateZ(Math.PI / 2);
+const _sockGeo = new THREE.CylinderGeometry(0.55, 0.55, 1, 6).rotateZ(Math.PI / 2);
 function pinAt(g, name, p, bore) {
-  const r = bore.r * 1.35;
+  const r = Math.max(1.9, bore.r * 1.8);
   for (const side of [-1, 1]) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), jointMat);
-    // Just inside the bore's ends, so the heads sit flush against the prongs
-    // instead of hanging off the sides of the finger.
-    head.position.set(p.x + side * bore.span * 0.42, p.y, p.z);
+    const head = new THREE.Mesh(_headGeo, jointMat);
+    head.scale.set(1.5, r, r);
+    head.position.set(p.x + side * (bore.span * 0.5 + 0.45), p.y, p.z);
     head.castShadow = true;
+    head.userData.keepMat = true;
     head.name = name;
     g.add(head);
+    const sock = new THREE.Mesh(_sockGeo, MAT.hole);
+    sock.scale.set(0.4, r, r);
+    sock.position.set(p.x + side * (bore.span * 0.5 + 1.05), p.y, p.z);
+    sock.userData.keepMat = true;
+    g.add(sock);
   }
 }
 
@@ -211,7 +221,7 @@ function buildFinger(part, id, { tipUp = true, axial = AXIAL, cover = null } = {
     h.scale.set(last ? DISTAL_GIRTH : 1, k, last ? DISTAL_GIRTH : 1);
     // Each phalanx leans a few degrees further forward than the last, so an open
     // hand reads as relaxed rather than as a stack of blocks.
-    h.rotation.x = -(bend += i ? 3.4 : 0) * D;
+    h.rotation.x = (bend += i ? 3.4 : 0) * D;
     g.add(h);
 
     if (i === 0) proximal = { base: y, len };
@@ -232,7 +242,7 @@ function buildFinger(part, id, { tipUp = true, axial = AXIAL, cover = null } = {
       lh.name = `finger.${id}.link${i}`;
       lh.add(link.mesh);
       lh.position.set(pin.x - lo.x, pin.y - lo.y, pin.z - lo.z);
-      lh.rotation.x = -bend * D;
+      lh.rotation.x = bend * D;
       g.add(lh);
     }
     // The next phalanx butts against the top of this one. The pin stays where the
@@ -257,7 +267,7 @@ function buildFinger(part, id, { tipUp = true, axial = AXIAL, cover = null } = {
     // -- which is wider than the cap -- and the seam saws through it.
     const seat = distalBase + JOINT_OVERLAP + 1;
     h.position.set(x, seat + len / 2, z);
-    h.rotation.x = -bend * D;
+    h.rotation.x = bend * D;
     g.add(h);
     y = seat + len;
   }
@@ -283,6 +293,7 @@ function buildFinger(part, id, { tipUp = true, axial = AXIAL, cover = null } = {
     h.scale.y = (proximal.len * 0.94) / cover.size[1];
     h.position.set(0, proximal.base + proximal.len * 0.52, -girth0 * 0.42);
     g.add(h);
+    g.userData.cover = h;
   }
 
   // Anything unpinned and un-domed is a mounting bracket. It sits at the base of
@@ -298,107 +309,56 @@ function buildFinger(part, id, { tipUp = true, axial = AXIAL, cover = null } = {
     g.add(h);
   });
 
-  // Tendon: the braided line that closes the finger, up the palmar side (+Z)
-  // and anchored behind the tip.
+  // Tendon: the braided line that closes the finger, up the palmar side and
+  // anchored behind the tip. (Local +Z here; the digit is mounted turned 180
+  // degrees, which puts it on the palm.)
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, -6, girth * 0.34),
     new THREE.Vector3(0, pins[0] ?? 16, girth * 0.44),
     new THREE.Vector3(0, pins[1] ?? 34, girth * 0.40),
     new THREE.Vector3(x, y - 7, z + girth * 0.20),
   ]);
-  const tendon = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.85, 7, false), tendonMat);
+  const tendon = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.6, 6, false), tendonMat);
   tendon.name = `tendon.${id}`;
+  tendon.userData.keepMat = true;
   g.add(tendon);
 
   g.userData.length = y;
   return g;
 }
 
-/* ------------------------------------------------------------- electronics */
 
-// Bought parts, not printed, so they come from the procedural models in
-// components.js scaled to their real package dimensions and dropped inside the
-// forearm volume where they actually sit.
-const ELECTRONICS = [
-  { id: 'servo.thumb',  label: 'Thumb servo',  model: 'servo', mm: [23, 29, 12], pos: [-38, -150, 6],  info: 'mg90s' },
-  { id: 'servo.index',  label: 'Index servo',  model: 'servo', mm: [23, 29, 12], pos: [-19, -178, -6], info: 'mg90s' },
-  { id: 'servo.middle', label: 'Middle servo', model: 'servo', mm: [23, 29, 12], pos: [0, -150, 6],    info: 'mg90s' },
-  { id: 'servo.ring',   label: 'Ring servo',   model: 'servo', mm: [23, 29, 12], pos: [19, -178, -6],  info: 'mg90s' },
-  { id: 'servo.pinky',  label: 'Pinky servo',  model: 'servo', mm: [23, 29, 12], pos: [38, -150, 6],   info: 'mg90s' },
-  { id: 'pcb.afe',      label: 'Analog front-end board', model: 'pcb', mm: [80, 60, 3], pos: [0, -238, 0], info: 'pcb', rot: [90, 0, 0] },
-  { id: 'mcu.esp32',    label: 'ESP32-S3 controller', model: 'devboard', mm: [63, 25, 6], pos: [0, -252, 8], info: 'esp32', rot: [90, 0, 0] },
-];
+/* ----------------------------------------------------------- the layout */
 
-function buildElectronics() {
-  const g = new THREE.Group();
-  g.name = 'electronics';
-
-  for (const e of ELECTRONICS) {
-    const m = buildComponent(e.model);
-    // buildComponent normalises to a fixed span; rescale to real millimetres.
-    const bb = new THREE.Box3().setFromObject(m);
-    const s = bb.getSize(new THREE.Vector3());
-    m.scale.multiply(new THREE.Vector3(
-      e.mm[0] / Math.max(s.x, 0.001),
-      e.mm[1] / Math.max(s.y, 0.001),
-      e.mm[2] / Math.max(s.z, 0.001),
-    ));
-
-    const holder = new THREE.Group();
-    holder.name = e.id;
-    if (e.rot) setEuler(holder, e.rot);
-    holder.add(m);
-    holder.position.set(...e.pos);
-    holder.userData.info = e.info;
-    holder.userData.label = e.label;
-    g.add(holder);
-  }
-  return g;
-}
-
-/* ------------------------------------------------------------- the hand */
-
-// sub drives colour coding, cascade order and the explode direction.
+// sub drives colour coding and grouping in the parts index.
 const SUBS = {
-  shell: { hue: 0x6D3BE0, slot: 0.00 },
-  wrist: { hue: 0x6D3BE0, slot: 0.14 },
-  palm: { hue: 0x6D3BE0, slot: 0.22 },
-  finger: { hue: 0x2340D6, slot: 0.30 },
-  cover: { hue: 0x2340D6, slot: 0.38 },
-  electronics: { hue: 0x0E7490, slot: 0.44 },
-  hardware: { hue: 0xB4470E, slot: 0.52 },
+  shell: { hue: 0x6D3BE0 },
+  wrist: { hue: 0x6D3BE0 },
+  palm: { hue: 0x6D3BE0 },
+  finger: { hue: 0x2340D6 },
+  cover: { hue: 0x2340D6 },
+  servo: { hue: 0xB4470E },
+  tendon: { hue: 0xB4470E },
+  electronics: { hue: 0x0E7490 },
+  hardware: { hue: 0x4C7A0B },
 };
 
-// Fan of the four long digits across the knuckle line.
 // The knuckle line, set from human hand anthropometry rather than by eye.
 //
-// A hand is not four fingers on a flat edge. Standard adult measurements, with
-// hand breadth 87 mm and hand length 189 mm, put the metacarpal heads on a clear
-// arc -- the index knuckle sits about 5 mm below the middle, the ring 4 mm, and
-// the little finger a full 15 mm -- and give each digit a different length:
-// index 74 mm from knuckle to tip, middle 82, ring 78, little 62. Getting the
-// arc and those four lengths right is most of what makes a hand read as a hand.
-//
-// Everything below is those figures scaled by 0.976, the ratio of this palm's
-// 84.9 mm width to the 87 mm the measurements assume, and expressed in the
-// model's own frame (palm centre near x = -2).
-//
-// The palm has to match: 107 mm from the knuckle line to the wrist crease
-// against 82 mm of middle finger. The printed palm plate is 108 mm tall, so the
-// knuckle line sits 8 mm inside its top edge and the proportion comes out right.
+// A hand is not four fingers on a flat edge. Standard adult measurements put
+// the metacarpal heads on a clear arc -- the index knuckle about 5 mm below the
+// middle, the ring 4 mm, the little finger a full 15 mm -- and that arc is most
+// of what makes a hand read as a hand. The built hand in the photographs shows
+// exactly this stagger.
 const MCP_Y = 52;                 // middle-finger knuckle height
 
-// Human relative digit lengths, middle finger = 1. Absolute millimetres were
-// the wrong target: hitting them meant stretching every digit by a quarter, and
-// the printed parts are what they are. The RATIOS are what the eye reads, and
-// they cost a few per cent of stretch instead of twenty-five.
-const DIGIT_RATIO = { index: 0.90, middle: 1.0, ring: 0.95, pinky: 0.76 };
+// Relative digit lengths, middle finger = 1, as measured off the photographs
+// of the built hand (and within a few per cent of a human hand).
+const DIGIT_RATIO = { index: 0.90, middle: 1.0, ring: 0.95, pinky: 0.77 };
 
-// A little length on top of that. With the proximal stretch the middle finger's
-// first phalanx comes out 37 mm long on an 18.6 mm girth against a human 40 x 20,
-// so this is closing a real gap rather than inventing one, and it brings the
-// finger-to-palm ratio from 0.66 up toward the 0.77 of a hand.
-const DIGIT_GAIN = 1.08;
+// The printed fingers are long: in the photos the middle finger stands about
+// 1.2 palm-widths clear of the palm. This brings the model's to that.
+const DIGIT_GAIN = 1.16;
 
 const DIGITS = [
   { id: 'index',  part: 'Index3',       x: -23.5, y: MCP_Y - 5,  z: 1,  tilt: -4, yaw: -3 },
@@ -406,107 +366,315 @@ const DIGITS = [
   { id: 'ring',   part: 'ringfinger3',  x: 17.5,  y: MCP_Y - 4,  z: -1, tilt: 5,  yaw: 3 },
   { id: 'pinky',  part: 'Auriculaire3', x: 36,    y: MCP_Y - 15, z: -3, tilt: 11, yaw: 7 },
 ];
+const THUMB_AT = new THREE.Vector3(-34, -6, -4);
+
+// Down the arm, from the photographs: palm, wrist hinge, a 74 mm wrist housing,
+// then the two shell sections butted end to end, then the end cap.
+const Y_WRIST_TOP = -64;
+const Y_WRIST_BOT = Y_WRIST_TOP - WRIST.LEN;
+
+// The servo bed: three cross plates, three servos above two. Each servo's ears
+// sit on the front face of the plate above and below it.
+const PLATE_H = 12;
+const Y_PLATE_TOP = -213;
+const SERVO_TOP_FACE_Z = -2;       // shaft face, just inside the palm-side rim
+const Y_TIER1 = Y_PLATE_TOP - PLATE_H / 2 - 0.5 - MG996R.L / 2;
+const Y_PLATE_MID = Y_TIER1 - MG996R.L / 2 - 0.5 - PLATE_H / 2;
+const Y_TIER2 = Y_PLATE_MID - PLATE_H / 2 - 0.5 - MG996R.L / 2;
+const Y_PLATE_BOT = Y_TIER2 - MG996R.L / 2 - 0.5 - PLATE_H / 2;
+
+// Three abreast is 22.5 mm on centres; a spool is 30 mm across, so the middle
+// servo is turned shaft-up and its spool clears its neighbours by sitting a
+// tier above them. That stagger is the first thing you see in the photos.
+const SERVOS = [
+  { id: 'index',  x: -22.5, y: Y_TIER1, shaftUp: false, label: 'Index servo' },
+  { id: 'middle', x: 0,     y: Y_TIER1, shaftUp: true,  label: 'Middle servo' },
+  { id: 'ring',   x: 22.5,  y: Y_TIER1, shaftUp: false, label: 'Ring servo' },
+  { id: 'thumb',  x: -17,   y: Y_TIER2, shaftUp: false, label: 'Thumb servo' },
+  { id: 'pinky',  x: 17,    y: Y_TIER2, shaftUp: false, label: 'Little finger servo' },
+];
+
+/* --------------------------------------------------------- the timeline */
+
+// Scroll progress at which each stage of the teardown runs. The four chapters
+// on the page split 0.14..1 into quarters; each stage sits inside its chapter.
+const T = {
+  shellPalm: [[0.12, 0.25], [0.16, 0.29]],
+  cap: [0.22, 0.33],
+  tendonFade: [0.355, 0.40],
+  spool: (i) => [0.37 + i * 0.012, 0.43 + i * 0.012],
+  servo: (i) => [0.41 + i * 0.014, 0.50 + i * 0.014],
+  plates: [0.46, 0.54],
+  pcb: [0.49, 0.56],
+  esp: [0.53, 0.585],
+  bracket: [0.51, 0.57],
+  shellBack: [[0.585, 0.68], [0.605, 0.70]],
+  handLift: [0.62, 0.72],
+  palm: [0.69, 0.77],
+  wrist: [0.70, 0.78],
+  pins: [0.79, 0.86],
+  finger: (i) => [0.80 + i * 0.018, 0.90 + i * 0.018],
+  cover: (i) => [0.875 + i * 0.015, 0.95 + i * 0.015],
+};
+const HAND_LIFT = { v: [0, 80, 0], at: T.handLift };
+
+/* ------------------------------------------------------------- assembly */
 
 export function buildHandAssembly(parts) {
   const root = new THREE.Group();
   root.name = 'inmoov.right';
   const items = [];
+  // Bodies the physics should move that are not separately pickable: the
+  // finger covers ride inside their digits.
+  const extra = [];
 
-  const add = (obj, { sub, id, label, info, explode }) => {
+  const add = (obj, { sub, id, label, info, moves = [], mass = null, fade = null }) => {
     obj.userData = {
       ...obj.userData,
       sub, id, label, info,
-      rest: obj.position.clone(),
-      restQuat: obj.quaternion.clone(),
-      explode: new THREE.Vector3(...explode),
-      slot: SUBS[sub].slot,
+      moves, mass, fade,
       hue: SUBS[sub].hue,
     };
     root.add(obj);
     items.push(obj);
+    return obj;
   };
 
-  /* ---- forearm: two barrel sections, each a top and bottom half ---- */
-  // Shell tube axis is local Z; standing it up puts the arch opening on Z, so
-  // the mating half is rolled 180 degrees about that same tube axis.
-  // Arch direction was measured from the meshes, not guessed: for each shell the
-  // crown is narrow in X and the open rim is wide, and the two halves of a
-  // section already open opposite ways. So neither needs rolling — they only
-  // need offsetting off the rim plane, which is where the tube axis lies.
-  //   opens: -1 = opens local -Y (material on world -Z after standing up)
-  //          +1 = opens local +Y (material on world +Z)
+  /* ---- forearm shells ---- */
+  // Each shell is a half-tube standing on its print axis. The deeper half of
+  // each section is the back: in the side-on photo the back of the forearm
+  // bulges and the palm side is flat and open. So the 48 mm and 62.5 mm halves
+  // go on +Z and the shallow ones on the palm side, turned 180 degrees about
+  // the arm so their open rims face each other on z = 0.
+  const upper = parts.get('robpart2V4');
+  const lower = parts.get('robpart4V4');
+  const upperLen = upper ? upper.size[2] : 97.5;
+  const lowerLen = lower ? lower.size[2] : 105.6;
+  const Y_UPPER = Y_WRIST_BOT - upperLen / 2;
+  const Y_LOWER = Y_WRIST_BOT - upperLen - lowerLen / 2;
+  const Y_END = Y_WRIST_BOT - upperLen - lowerLen;
+
   const SHELLS = [
-    ['robpart2V4', -1, -118, 'Forearm shell, wrist section (back)'],
-    ['robpart3V4', +1, -118, 'Forearm shell, wrist section (front)'],
-    ['robpart4V4', +1, -222, 'Forearm shell, elbow section (front)'],
-    ['robpart5V4', -1, -222, 'Forearm shell, elbow section (back)'],
+    // id, opens, y, label, side (+1 back / -1 palm), stage
+    ['robpart3V4', +1, Y_UPPER, 'Forearm shell, wrist section (palm side)', -1, 0],
+    ['robpart4V4', +1, Y_LOWER, 'Forearm shell, elbow section (palm side)', -1, 1],
+    ['robpart2V4', -1, Y_UPPER, 'Forearm shell, wrist section (back)', +1, 0],
+    ['robpart5V4', -1, Y_LOWER, 'Forearm shell, elbow section (back)', +1, 1],
   ];
-  SHELLS.forEach(([pid, opens, y, label]) => {
+  SHELLS.forEach(([pid, opens, y, label, side, k]) => {
     const p = parts.get(pid);
     if (!p) return;
     const u = unit(p, { up: [-90, 0, 0] });
-    const off = (opens === -1 ? -1 : 1) * (p.size[1] / 2);
-    u.position.set(0, y, off);
+    u.rotation.y = Math.PI;
+    u.position.set(0, y, side * (p.size[1] / 2));
+    // A shell lifts straight off its mating rim, then is carried aside --
+    // palm side first, which leaves the forearm as photographed: open, with
+    // the servo bed showing. Carried aside rather than straight out, or it
+    // would fly into the camera that is looking at that side.
+    const [a, b] = side < 0 ? T.shellPalm[k] : T.shellBack[k];
+    const mid = a + (b - a) * 0.45;
     add(u, {
       sub: 'shell', id: pid, label, info: 'shell',
-      explode: [0, 0, Math.sign(off) * 210],
+      moves: [
+        { v: [0, 0, side * 42], at: [a, mid] },
+        // Both pairs park on the radial side (-X), which is screen-right from
+        // the palm-side camera, clear of the chapter copy on the left. The back
+        // pair goes further back so it does not stack on the first.
+        side < 0
+          ? { v: [-(168 + k * 10), k ? -30 : 16, -18], at: [mid - 0.02, b] }
+          : { v: [-(150 + k * 10), k ? -40 : 30, 170], at: [mid - 0.02, b] },
+      ],
     });
   });
 
   const cap = parts.get('robcap3V2');
   if (cap) {
     const u = unit(cap, { up: [-90, 0, 0] });
-    u.position.set(0, -282, 0);
-    add(u, { sub: 'shell', id: 'robcap3V2', label: 'Forearm end cap', info: 'shell', explode: [0, -150, 0] });
+    u.position.set(0, Y_END - 6, 0);
+    add(u, {
+      sub: 'shell', id: 'robcap3V2', label: 'Forearm end cap', info: 'shell',
+      moves: [{ v: [0, -78, 0], at: T.cap }],
+    });
   }
 
-  /* ---- electronics, inside the forearm volume ---- */
-  const elec = buildElectronics();
-  for (const child of [...elec.children]) {
-    add(child, {
-      sub: 'electronics',
-      id: child.name,
-      label: child.userData.label || child.name,
-      info: child.userData.info,
-      explode: [child.position.x * 2.4, 10, 250],
+  /* ---- wrist housing ---- */
+  const housing = buildWristHousing();
+  housing.name = 'wrist.housing';
+  housing.position.set(0, Y_WRIST_TOP, 0);
+  add(housing, {
+    sub: 'wrist', id: 'wrist.housing', label: 'Wrist rotation housing', info: 'wristrot',
+    mass: 46,
+  });
+
+  /* ---- servo bed ---- */
+  const plateDefs = [
+    ['bed.plate.top', Y_PLATE_TOP, 90, false, 'Servo bed, top plate', 14],
+    ['bed.plate.mid', Y_PLATE_MID, 92, true, 'Servo bed, middle plate', 0],
+    ['bed.plate.bottom', Y_PLATE_BOT, 86, false, 'Servo bed, bottom plate', -14],
+  ];
+  const plateZ = SERVO_TOP_FACE_Z + MG996R.EAR_FROM_TOP + MG996R.EAR_T + 7;
+  for (const [id, y, w, screw, label, dy] of plateDefs) {
+    const pl = buildPlate(w, { centreScrew: screw });
+    pl.name = id;
+    pl.position.set(0, y, plateZ);
+    add(pl, {
+      sub: 'servo', id, label, info: 'servobed', mass: 9,
+      moves: [{ v: [0, dy, -46], at: T.plates }],
+    });
+  }
+
+  const servoZ = SERVO_TOP_FACE_Z + MG996R.H / 2;
+  const spoolAt = new Map();
+  SERVOS.forEach((s, i) => {
+    const sv = buildServo();
+    sv.name = `servo.${s.id}`;
+    sv.position.set(s.x, s.y, servoZ);
+    if (!s.shaftUp) sv.rotation.z = Math.PI;
+    const sgn = s.shaftUp ? 1 : -1;
+    const shaftY = s.y + sgn * (MG996R.L / 2 - MG996R.SHAFT_IN);
+    spoolAt.set(s.id, new THREE.Vector3(s.x, shaftY, SERVO_TOP_FACE_Z - 2.6));
+
+    // The lead leaves the end away from the shaft and runs down the inside of
+    // the shell wall to the bottom of the forearm, where the supply comes in.
+    const exitY = s.y - sgn * (MG996R.L / 2 + 0.6);
+    const ex = s.x;
+    const wall = s.x === 0 ? 6 : Math.sign(s.x) * 41;
+    const world = s.shaftUp
+      ? [[ex, exitY, 30], [ex + 1, exitY - 4, 33], [4, Y_TIER2, 38], [8, Y_PLATE_BOT - 8, 32], [10, Y_END + 4, 22]]
+      : [[ex, exitY, 30], [ex, exitY + 3.5, 32], [(ex + wall) / 2, exitY + 2, 33],
+        [wall, exitY - 10, 30], [wall * 1.04, Y_PLATE_BOT, 25], [wall * 0.8, Y_END + 4, 18]];
+    // into the servo's own frame (a translation and, shaft-down, a half turn)
+    const local = world.map(([x, y, z]) => [sgn * (x - s.x), sgn * (y - s.y), z - servoZ]);
+    sv.add(servoLead(local, new THREE.Vector3(1, 0, 0)));
+
+    const spread = s.x * 0.9;
+    const servoMove = { v: [spread, s.y === Y_TIER1 ? 10 : -22, -66], at: T.servo(i) };
+    add(sv, {
+      sub: 'servo', id: sv.name, label: s.label, info: 'mg996r', mass: MG996R.MASS,
+      moves: [servoMove],
+    });
+
+    const sp = buildSpool();
+    sp.name = `spool.${s.id}`;
+    sp.position.copy(spoolAt.get(s.id));
+    // The feed slot ends up wherever the line was tied off.
+    sp.rotation.z = [0.5, -2.2, 2.6, -0.9, 1.4][i];
+    add(sp, {
+      sub: 'servo', id: sp.name, label: `${s.label.replace(' servo', '')} spool`, info: 'spool', mass: 7,
+      // Off the spline along the shaft axis first, then away with its servo.
+      moves: [{ v: [0, 0, -40], at: T.spool(i) }, servoMove],
+    });
+  });
+
+  /* ---- tendons: spool -> wrist -> palm -> finger base ---- */
+  const fingerBase = new Map(DIGITS.map((d) => [d.id, new THREE.Vector3(d.x, d.y - 8, 0)]));
+  fingerBase.set('thumb', THUMB_AT.clone().add(new THREE.Vector3(4, -4, 0)));
+  // Where each finger's pair crosses the wrist, ordered like the fingers.
+  const LANE = { thumb: -11, index: -6, middle: -1, ring: 4, pinky: 9 };
+  const tendons = new THREE.Group();
+  tendons.name = 'tendons';
+  for (const s of SERVOS) {
+    const c = spoolAt.get(s.id);
+    const gz = c.z - SPOOL.DEPTH / 2;
+    const rr = SPOOL.GROOVE + 0.55;
+    const front = s.y === Y_TIER1 ? -16.5 : -18.5;   // clear of the horns below
+    const lane = LANE[s.id];
+    const fb = fingerBase.get(s.id);
+    for (const side of [-1, 1]) {
+      const flexor = side < 0;
+      const x0 = c.x + side * rr;
+      const zWrist = flexor ? -14 : 6;
+      const pts = [
+        [x0, c.y - 3, gz],
+        [x0, c.y + 4, gz - 2],
+        [x0 * 0.92, c.y + 16, front],
+        [x0 * 0.62 + lane * 0.3, -200, front + 1],
+        [lane * 0.9 + side * 1.5, Y_WRIST_BOT - 2, flexor ? -12 : 2],
+        [lane * 0.8 + side * 1.2, Y_WRIST_TOP - 2, zWrist],
+        [lane * 0.8 + side * 1.2, -55, flexor ? -17 : 9],
+        [fb.x * 0.6 + side, -30, flexor ? -9 : 4],
+        [fb.x, fb.y, flexor ? -6 : 4],
+      ];
+      tendons.add(lineTube(pts, 0.55, MAT.line, 140));
+    }
+  }
+  add(tendons, {
+    sub: 'tendon', id: 'tendons', label: 'Tendons (10 braided lines)', info: 'tendon',
+    mass: 1, fade: T.tendonFade,
+  });
+
+  /* ---- electronics, on the back wall above the servo bed ---- */
+  const ELECTRONICS = [
+    { id: 'pcb.afe', label: 'Analog front-end board', model: 'pcb', mm: [80, 3, 60], pos: [0, -182, 16], info: 'pcb', mass: 24,
+      moves: [{ v: [0, 34, -128], at: T.pcb }] },
+    { id: 'mcu.esp32', label: 'ESP32-S3 controller', model: 'devboard', mm: [63, 7, 25], pos: [0, -184, 9.5], info: 'esp32', mass: 10,
+      moves: [{ v: [0, 34, -128], at: T.pcb }, { v: [0, 16, -40], at: T.esp }] },
+  ];
+  for (const e of ELECTRONICS) {
+    const m = buildComponent(e.model);
+    const bb = new THREE.Box3().setFromObject(m);
+    const sz = bb.getSize(new THREE.Vector3());
+    m.scale.multiply(new THREE.Vector3(e.mm[0] / sz.x, e.mm[1] / sz.y, e.mm[2] / sz.z));
+    m.traverse((o) => { if (o.isMesh) o.userData.keepMat = true; });
+    const holder = new THREE.Group();
+    holder.name = e.id;
+    // Component side toward the palm: the board's +Y onto -Z.
+    holder.rotation.x = -Math.PI / 2;
+    holder.add(m);
+    holder.position.set(...e.pos);
+    add(holder, { sub: 'electronics', id: e.id, label: e.label, info: e.info, mass: e.mass, moves: e.moves });
+  }
+
+  const sup = parts.get('ardiuinosupport');
+  if (sup) {
+    const u = unit(sup, { up: [0, 0, 90] });
+    u.position.set(0, -182, 22.5);
+    add(u, {
+      sub: 'hardware', id: 'ardiuinosupport', label: 'Controller bracket', info: 'bracket',
+      moves: [{ v: [0, 34, -86], at: T.bracket }],
     });
   }
 
   /* ---- wrist ---- */
-  const WRISTS = [
-    ['WristlargeV4', -58, 'Wrist plate, large', [-230, 20, 0]],
-    ['WristsmallV4', -22, 'Wrist plate, small', [230, 20, 0]],
-  ];
-  WRISTS.forEach(([pid, y, label, exp]) => {
-    const p = parts.get(pid);
-    if (!p) return;
-    const u = unit(p, { up: [0, 0, 0] });
-    u.position.set(0, y, 0);
-    add(u, { sub: 'wrist', id: pid, label, info: 'wrist', explode: exp });
-  });
+  const wl = parts.get('WristlargeV4');
+  if (wl) {
+    const u = unit(wl, { up: [0, 0, 0] });
+    u.position.set(0, -4, 0);
+    add(u, { sub: 'wrist', id: 'WristlargeV4', label: 'Wrist plate, large', info: 'wrist', moves: [HAND_LIFT] });
+  }
+  const ws = parts.get('WristsmallV4');
+  if (ws) {
+    const u = unit(ws, { up: [0, 0, 0] });
+    u.position.set(0, -24, 0);
+    add(u, {
+      sub: 'wrist', id: 'WristsmallV4', label: 'Wrist hinge blocks', info: 'wrist',
+      moves: [HAND_LIFT, { v: [0, -30, 0], at: T.wrist }],
+    });
+  }
 
-  /* ---- palm: base plate and top cover ---- */
+  /* ---- palm: base plate (palm side) and top cover (back) ---- */
   const base = parts.get('topsurface6');
   if (base) {
     const u = unit(base, { up: [0, 0, 0] });
     u.position.set(0, 6, -10);
-    add(u, { sub: 'palm', id: 'topsurface6', label: 'Palm base plate', info: 'palm', explode: [0, 0, -190] });
+    add(u, {
+      sub: 'palm', id: 'topsurface6', label: 'Palm plate', info: 'palm',
+      moves: [HAND_LIFT, { v: [0, 0, -66], at: T.palm }],
+    });
   }
   const cover = parts.get('topsurfaceUP6');
   if (cover) {
     const u = unit(cover, { up: [-90, 0, 0] });
     u.position.set(0, 6, 12);
-    add(u, { sub: 'palm', id: 'topsurfaceUP6', label: 'Palm top cover', info: 'palm', explode: [0, 0, 200] });
+    add(u, {
+      sub: 'palm', id: 'topsurfaceUP6', label: 'Back-of-hand cover', info: 'palm',
+      moves: [HAND_LIFT, { v: [0, 0, 70], at: T.palm }],
+    });
   }
 
   /* ---- four long digits ---- */
-  //
-  // Built first, then scaled, because the lengths are relative to each other:
-  // the middle finger sets the scale and the other three are trimmed to their
-  // anthropometric share of it.
-  // The four proximal covers, longest to shortest, handed to the digits in the
-  // same order -- middle, index, ring, little -- which is how they come off the
-  // plate and how the digits rank.
+  // The proximal covers, longest to shortest, go to the digits in the same
+  // order -- middle, index, ring, little.
   const coverPart = parts.get('coverfinger1');
   const proxCovers = coverPart
     ? coverPart.islands.filter((c) => Math.max(...c.size) < 45).sort(byLen2)
@@ -516,58 +684,61 @@ export function buildHandAssembly(parts) {
   const built = DIGITS.map((d) => {
     const p = parts.get(d.part);
     if (!p) return null;
-    const cover = proxCovers[COVER_ORDER.indexOf(d.id)] ?? null;
-    return { d, f: buildFinger(p, d.id, { cover }) };
+    const cv = proxCovers[COVER_ORDER.indexOf(d.id)] ?? null;
+    return { d, f: buildFinger(p, d.id, { cover: cv }) };
   }).filter(Boolean);
 
   const refLen = built.find((b) => b.d.id === 'middle')?.f.userData.length
     ?? built[0]?.f.userData.length ?? 1;
 
+  const _ax = new THREE.Vector3();
   built.forEach(({ d, f }, i) => {
+    // The printed digit has its tendon channel on one face and its cover on the
+    // other. Turned 180 degrees about its own axis, the channel and the line run
+    // up the palm and the cover sits on the back -- which is how every photo of
+    // the built hand has them.
+    f.rotation.y = Math.PI;
     const holder = new THREE.Group();
     holder.name = d.part;
     holder.add(f);
     setEuler(holder, [0, d.yaw, d.tilt]);
     holder.position.set(d.x, d.y, d.z);
-    // Length only, and only a few per cent of it. Scaling uniformly to an
-    // absolute length inflated every digit by a quarter and four fingers came
-    // out wider than the palm they grow from; girth now stays exactly as
-    // printed, because the palm is unscaled too.
     holder.scale.set(1, (refLen * DIGIT_RATIO[d.id] * DIGIT_GAIN) / f.userData.length, 1);
+    // A finger pulls straight off its knuckle, along its own axis.
+    _ax.set(0, 1, 0).applyEuler(holder.rotation).multiplyScalar(72);
     add(holder, {
       sub: 'finger', id: d.part,
       label: `${d.id[0].toUpperCase()}${d.id.slice(1)} finger`,
       info: 'digit',
-      explode: [(i - 1.5) * 90, 150, 40],
+      moves: [HAND_LIFT, { v: [_ax.x + (d.x + 2) * 0.35, _ax.y, _ax.z], at: T.finger(i) }],
     });
+    if (f.userData.cover) {
+      extra.push({ obj: f.userData.cover, moves: [{ v: [0, 0, -24], at: T.cover(i) }], mass: 3 });
+    }
   });
 
   /* ---- thumb: offset, rotated out of the palm plane ---- */
   const th = parts.get('thumb5');
   if (th) {
     const f = buildFinger(th, 'thumb', { tipUp: false, axial: AXIAL_THUMB });
+    f.rotation.y = Math.PI;
     const holder = new THREE.Group();
     holder.name = 'thumb5';
     holder.add(f);
-    // The thumb is the one digit that leaves the palm plane. It sits low on the
-    // radial side, swings out about 55 degrees, and rolls forward so its pad
-    // faces the fingers rather than the camera — opposition is the whole point
-    // of a thumb, and without the roll it reads as a fifth finger.
-    // Opposition is the whole point of a thumb. Rolling it 38 degrees off the
-    // palm's long axis and pitching it 50 degrees toward the viewer puts the
-    // digit where a thumb sits on an open hand -- out to the radial side and
-    // forward of the palm plane -- instead of lying flat beside the fingers.
-    // The thumb was flying 55 mm out of the palm plane -- an opposed thumb
-    // rises out of it by about 25 degrees, not 55. This aims the digit up, out
-    // to the radial side and modestly forward, which is where a thumb sits on
-    // an open hand.
-    setEuler(holder, [18, 18, 46]);
-    holder.position.set(-34, -6, 4);
+    // Opposition is the whole point of a thumb. It sits low on the radial side,
+    // aims up and out at about 45 degrees, and comes forward of the palm by
+    // about 20 -- toward the palm side, where it can meet the fingers.
+    setEuler(holder, [-15, -16, 46]);
+    holder.position.copy(THUMB_AT);
     holder.scale.set(THUMB_SCALE, THUMB_SCALE * 1.12, THUMB_SCALE);
-    add(holder, { sub: 'finger', id: 'thumb5', label: 'Thumb', info: 'digit', explode: [-190, 40, 90] });
+    _ax.set(0, 1, 0).applyEuler(holder.rotation).multiplyScalar(66);
+    add(holder, {
+      sub: 'finger', id: 'thumb5', label: 'Thumb', info: 'digit',
+      moves: [HAND_LIFT, { v: [_ax.x - 10, _ax.y, _ax.z], at: T.finger(4) }],
+    });
   }
 
-  /* ---- wrist cover, on the back of the hand ---- */
+  /* ---- the long cover from the finger-cover plate: inside the palm ---- */
   const coverSet = parts.get('coverfinger1');
   if (coverSet) {
     const wristCover = coverSet.islands.find((c) => Math.max(...c.size) >= 45);
@@ -577,53 +748,43 @@ export function buildHandAssembly(parts) {
       const h = new THREE.Group();
       h.name = 'cover.wrist';
       h.add(wristCover.mesh);
-      // Just outside the back of the palm plate, which ends at z = -17.
-      h.position.set(0, -34, -17 - wristCover.size[2] * 0.34);
-      add(h, { sub: 'cover', id: 'cover.wrist', label: 'Wrist cover', info: 'cover', explode: [0, -110, -190] });
+      h.position.set(0, -36, 2);
+      add(h, {
+        sub: 'cover', id: 'cover.wrist', label: 'Palm channel cover', info: 'cover',
+        moves: [HAND_LIFT, { v: [0, -14, 48], at: T.wrist }],
+      });
     }
   }
 
-  /* ---- fasteners ---- */
+  /* ---- pins at the wrist hinge ---- */
+  // Printed pins and spacers. The long ones are the wrist hinge pins, which
+  // run across the joint and stand out either side of it in the photos; they
+  // back out along their own axis.
   const bolts = parts.get('Bolt_entretoise7');
   if (bolts) {
-    // Threaded rods run the length of the forearm, so they stand on the same
-    // axis as the shells and sit on the centreline -- off it they poke through
-    // the back of the shell.
-    const u = unit(bolts, { up: [-90, 0, 0] });
-    u.position.set(0, -128, -4);
-    add(u, { sub: 'hardware', id: 'Bolt_entretoise7', label: 'Bolts and spacers', info: 'bolts', explode: [-170, -110, 120] });
+    const u = unit(bolts, { up: [0, 90, 0] });
+    u.position.set(0, -50, 2);
+    // Trimmed to the width of the hinge they cross.
+    u.scale.x = 0.84;
+    add(u, {
+      sub: 'hardware', id: 'Bolt_entretoise7', label: 'Hinge pins and spacers', info: 'bolts',
+      moves: [HAND_LIFT, { v: [-74, -6, 0], at: T.pins }],
+    });
   }
 
-  const sup = parts.get('ardiuinosupport');
-  if (sup) {
-    const u = unit(sup, { up: [-90, 0, 0] });
-    u.position.set(0, -262, -22);
-    add(u, { sub: 'hardware', id: 'ardiuinosupport', label: 'Controller bracket', info: 'bracket', explode: [190, -60, 90] });
+  // Masses for the printed parts, from their solid volume.
+  root.updateMatrixWorld(true);
+  for (const it of items) {
+    if (it.userData.mass == null) {
+      const v = meshVolume(it);
+      it.userData.mass = Math.max(1, v * PLA_DENSITY * FILL);
+    }
   }
 
   root.userData.items = items;
+  root.userData.extraBodies = extra;
   return root;
 }
 
-/* ------------------------------------------------------------- animation */
-
-const MAX_SLOT = 0.55;
-
-// Travel vectors are authored generously so each part is clearly separated;
-// this trims them to what stays inside a 16:9 frame.
-const SPREAD = 0.68;
-
 // Dev-only handle used by tools/digit.html to inspect one digit in isolation.
 export const __debugFinger = buildFinger;
-
-export function setExplode(root, t) {
-  for (const o of root.userData.items) {
-    let k = t * (1 + MAX_SLOT) - o.userData.slot;
-    k = k < 0 ? 0 : k > 1 ? 1 : k;
-    k = k * k * (3 - 2 * k);
-    const r = o.userData.rest;
-    const e = o.userData.explode;
-    const g = k * SPREAD;
-    o.position.set(r.x + e.x * g, r.y + e.y * g, r.z + e.z * g);
-  }
-}

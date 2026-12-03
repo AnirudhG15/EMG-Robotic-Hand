@@ -12,7 +12,7 @@ const shots = [
   { name: '06-decisions', y: 7.0 },
 ];
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' });
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 
 const errors = [];

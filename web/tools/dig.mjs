@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'});
+const b=await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 const p=await b.newPage({viewport:{width:1500,height:900},deviceScaleFactor:2});
 p.on('pageerror',e=>console.log('ERR',e.message));
 p.on('console',m=>{if(m.type()==='error')console.log('C',m.text())});

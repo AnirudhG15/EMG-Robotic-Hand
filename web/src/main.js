@@ -5,7 +5,7 @@ import Lenis from 'lenis';
 import { createPartScene } from './three/scene.js';
 import { createExplorer, REDUCED } from './three/explorer.js';
 import { HAND_INFO } from './data/hand-info.js';
-import { PARTS, GROUPS, GROUP_HEX, BOM, DECISIONS, CHAIN } from './data/parts.js';
+import { PARTS, GROUPS, GROUP_HEX, DECISIONS, CHAIN } from './data/parts.js';
 import { createCircuit } from './circuit.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -132,9 +132,10 @@ function showInspect(info) {
 
 const SUB_LABEL = {
   shell: 'Forearm', wrist: 'Wrist', palm: 'Palm', finger: 'Digits',
-  cover: 'Covers', electronics: 'Electronics', hardware: 'Hardware',
+  cover: 'Covers', servo: 'Actuation', tendon: 'Tendons',
+  electronics: 'Electronics', hardware: 'Hardware',
 };
-const SUB_ORDER = ['finger', 'cover', 'palm', 'wrist', 'shell', 'electronics', 'hardware'];
+const SUB_ORDER = ['finger', 'cover', 'palm', 'wrist', 'shell', 'servo', 'tendon', 'electronics', 'hardware'];
 
 const indexPanel = $('#index');
 const indexList = $('#index-list');
@@ -556,7 +557,6 @@ function selectPart(id) {
     <dl class="pspec">
       ${p.spec.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
       <div><dt>Qty</dt><dd>${p.qty}</dd></div>
-      <div><dt>Cost</dt><dd>${p.cost}</dd></div>
     </dl>
     <p class="pnote">${p.note}</p>`;
 
@@ -602,12 +602,6 @@ selectPart(selected);
 
 $('#decision-grid').innerHTML = DECISIONS
   .map((d) => `<article class="decision"><h3>${d.q}</h3><p>${d.a}</p></article>`)
-  .join('');
-
-/* ================================================================= bom */
-
-$('#bom-body').innerHTML = BOM
-  .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)
   .join('');
 
 /* ============================================================= reveals */

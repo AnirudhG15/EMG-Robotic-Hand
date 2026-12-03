@@ -939,33 +939,6 @@ body[data-index-open="true"] .stage-head { opacity: .12; }
 .decision:nth-child(4) h3 { color: var(--cyan); }
 .decision p { margin: 0; color: var(--ink-dim); font-size: .97rem; line-height: 1.78; max-width: 52ch; }
 
-/* ----------------------------------------------------------------- bom */
-
-.table-scroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px;
-  background: var(--panel); box-shadow: var(--lift-1); }
-table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: .92rem; }
-th, td { text-align: left; padding: 1.1rem var(--sp-4); border-bottom: 1px solid var(--rule); }
-thead th {
-  font-family: var(--font-mono); font-size: .66rem; font-weight: 600;
-  letter-spacing: .13em; text-transform: uppercase; color: var(--ink-faint);
-  background: var(--panel);
-}
-tbody td { color: var(--ink-dim); }
-tbody td:first-child {
-  font-family: var(--font-mono); font-size: .7rem; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--cyan); white-space: nowrap;
-}
-tbody td:nth-child(2) { color: var(--ink); }
-tbody td:last-child, tbody td:nth-child(4) {
-  font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-tfoot td {
-  font-family: var(--font-mono); font-weight: 600; color: var(--ink);
-  border-top: 2px solid var(--rule-hi); border-bottom: 0;
-  font-variant-numeric: tabular-nums;
-}
-tfoot td:last-child { color: var(--lime); }
-
 /* ---------------------------------------------------------------- foot */
 
 .foot {

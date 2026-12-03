@@ -1,7 +1,7 @@
 // Walks every text node's computed colour against its nearest painted ancestor
 // background and reports anything under WCAG AA.
 import { chromium } from 'playwright';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 const p = await b.newPage({ viewport: { width: 1440, height: 1000 } });
 await p.addInitScript(() => { window.__forceQuality = true; });
 await p.goto('http://localhost:4173/', { waitUntil: 'load' });
@@ -65,7 +65,7 @@ const check = async (label) => {
 };
 
 await check('hero');
-for (const t of ['chain', 'parts', 'decisions', 'bom']) {
+for (const t of ['chain', 'parts', 'decisions']) {
   await p.evaluate((x) => document.querySelector(`#tab-${x}`).click(), t);
   await p.waitForTimeout(1400);
   await check(t);

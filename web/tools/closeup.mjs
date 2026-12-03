@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'});
+const b=await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 const shots = [
   ['close-fingers', {targetDist:330,targetLift:80,targetYaw:-0.25,targetPitch:0.0}],
   ['close-side',    {targetDist:340,targetLift:70,targetYaw:-1.15,targetPitch:0.05}],

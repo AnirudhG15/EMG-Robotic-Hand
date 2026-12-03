@@ -13,9 +13,7 @@ import { chromium } from 'playwright';
 const parts = process.argv.slice(2);
 const want = parts.length ? parts : ['robpart2V4', 'robpart3V4'];
 
-const b = await chromium.launch({
-  executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell',
-});
+const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 for (const part of want) {
   const p = await b.newPage({ viewport: { width: 1560, height: 340 }, deviceScaleFactor: 2 });
   p.on('pageerror', (e) => console.log('ERR', part, e.message));

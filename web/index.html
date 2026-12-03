@@ -37,7 +37,6 @@
     <button type="button" data-goto="chain">Signal</button>
     <button type="button" data-goto="parts">Parts</button>
     <button type="button" data-goto="decisions">Decisions</button>
-    <button type="button" data-goto="bom">Cost</button>
   </div>
 </nav>
 
@@ -116,23 +115,23 @@
   <div class="chapters" id="chapters" data-active="-1">
     <article class="chapter" style="--chap-hue: var(--cyan)">
       <p class="chapter-n">01 — Shell</p>
-      <h2>Two barrel halves per section</h2>
-      <p>The forearm is four printed shells clamped around three threaded rods. They come off first, and everything else is inside them.</p>
+      <h2>The palm side comes off first</h2>
+      <p>Four printed half-shells close the forearm. Lift the two palm-side halves away and the arm looks the way it does on the bench: the servo bed open, ten tendons running up into the wrist.</p>
     </article>
     <article class="chapter" style="--chap-hue: var(--amber)">
-      <p class="chapter-n">02 — Electronics</p>
-      <h2>Five servos and one board</h2>
-      <p>An MG90S per finger, the six-stage analog front end, and an ESP32-S3 — all of it packed into the forearm cavity, none of it in the hand.</p>
+      <p class="chapter-n">02 — Actuation</p>
+      <h2>Five MG996Rs on a two-tier bed</h2>
+      <p>Three servos above two, each with a spool winding a pair of tendons in opposite directions. Spools slide off their splines, servos lift out, and the analog board and ESP32-S3 behind them come free.</p>
     </article>
     <article class="chapter" style="--chap-hue: var(--violet)">
-      <p class="chapter-n">03 — Palm</p>
-      <h2>Base plate and top cover</h2>
-      <p>Every tendon route is cut into these two parts. The wrist plates below them set how far the hand can pitch.</p>
+      <p class="chapter-n">03 — Wrist and palm</p>
+      <h2>The hand lifts off the wrist</h2>
+      <p>With the back shells off, the hand comes away from the wrist rotation housing, and the palm splits into its plate and the embossed back cover that carry every tendon channel between them.</p>
     </article>
     <article class="chapter" style="--chap-hue: var(--pink)">
       <p class="chapter-n">04 — Digits</p>
-      <h2>Five pieces on one steel pin</h2>
-      <p>Three tapering segments, a domed tip and two hinge blocks per finger — printed flat, reassembled here piece by piece.</p>
+      <h2>Each finger pulls off its knuckle</h2>
+      <p>Three tapering segments, two links and a domed tip per finger, pinned with black socket screws. The hinge pins back out of the wrist and the finger covers lift off last.</p>
     </article>
   </div>
 
@@ -182,10 +181,6 @@
       <button type="button" role="tab" id="tab-decisions" aria-controls="panel-decisions"
               aria-selected="false" tabindex="-1" style="--tab-hue: var(--pink)">
         Decisions
-      </button>
-      <button type="button" role="tab" id="tab-bom" aria-controls="panel-bom"
-              aria-selected="false" tabindex="-1" style="--tab-hue: var(--lime)">
-        Cost
       </button>
     </div>
 
@@ -245,40 +240,11 @@
         <p class="eyebrow">Engineering rationale</p>
         <h2>Four decisions that shaped the build</h2>
         <p class="sec-lede">
-          The parts list says what was used. These say why — and what the
-          alternative would have cost.
+          The parts list says what was used. These say why — and what each
+          alternative would have given up.
         </p>
       </header>
       <div class="decision-grid" id="decision-grid"></div>
-    </div>
-
-    <!-- ---- bom ---- -->
-    <div class="tabpanel" role="tabpanel" id="panel-bom" aria-labelledby="tab-bom" tabindex="0" hidden>
-      <header class="sec-head">
-        <p class="eyebrow">Cost</p>
-        <h2>The whole thing runs about $120</h2>
-        <p class="sec-lede">
-          Excluding the ESP32, which was already on the bench. The expensive part
-          of this project was the design, not the parts.
-        </p>
-      </header>
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Category</th>
-              <th scope="col">Item</th>
-              <th scope="col">Spec</th>
-              <th scope="col">Qty</th>
-              <th scope="col">Cost</th>
-            </tr>
-          </thead>
-          <tbody id="bom-body"></tbody>
-          <tfoot>
-            <tr><td colspan="4">Total</td><td>≈ $120–127</td></tr>
-          </tfoot>
-        </table>
-      </div>
     </div>
 
   </div>
